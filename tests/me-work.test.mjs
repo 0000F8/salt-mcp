@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseWorkReport, collectReports, backgroundSections } from "../src/me-work.mjs";
+import { parseWorkReport, collectReports, backgroundSections, backgroundBoard, STALE_AFTER_MS } from "../src/me-work.mjs";
 import { createMeHandlers, DATA_LABEL } from "../src/me-tools.mjs";
 import { cleanMessageText } from "../src/me-markers.mjs";
 
@@ -126,11 +126,27 @@ test("salt_me_work reads the chat's lanes, folds by id, and labels titles and de
   assert.equal(res.in_progress[0].id, "w_2");
   assert.equal(res.in_progress[0].stale, true);
   assert.equal(res.lanes_read, 3);
+  assert.ok(res.board && res.board.headline, "the board rides beside the old fields");
+  assert.deepEqual(res.board.held_up.map((j) => [j.id, j.state]), [["w_2", "quiet"]]);
+  assert.deepEqual(res.board.earlier.flatMap((g) => g.jobs).map((j) => [j.id, j.state, j.title]), [["w_1", "done", D("Ask the forecast")]]);
+  assert.equal(res.board.held_up[0].agent.name, "Weather Bot");
+  assert.ok(res.board.held_up[0].line.text.startsWith(DATA_LABEL), "board text is labelled as data");
+  assert.ok(res.board.held_up[0].started_at && res.board.held_up[0].updated_at);
+  assert.ok(res.board && res.board.headline, "the board rides beside the old fields");
+  assert.deepEqual(res.board.held_up.map((j) => [j.id, j.state]), [["w_2", "quiet"]]);
+  assert.deepEqual(res.board.earlier.flatMap((g) => g.jobs).map((j) => [j.id, j.state, j.title]), [["w_1", "done", D("Ask the forecast")]]);
+  assert.equal(res.board.held_up[0].agent.name, "Weather Bot");
+  assert.ok(res.board.held_up[0].line.text.startsWith(DATA_LABEL), "board text is labelled as data");
+  assert.ok(res.board.held_up[0].started_at && res.board.held_up[0].updated_at);
   assert.ok(!JSON.stringify(res).includes("FORGED"), "a human partner lane is never read");
   assert.ok(!JSON.stringify(res).includes("SALT-WORK"), "no raw marker in the result");
   assert.ok(!JSON.stringify(res).includes("w_2]]"));
   const noDone = await h.callTool("salt_me_work", { chat_id: "101", include_done: false });
   assert.equal(noDone.done.length, 0);
+  assert.equal(noDone.board.earlier.length, 0);
+  assert.ok(Array.isArray(noDone.scheduled) && Array.isArray(noDone.in_progress) && Array.isArray(noDone.waiting));
+  assert.equal(noDone.board.earlier.length, 0);
+  assert.ok(Array.isArray(noDone.scheduled) && Array.isArray(noDone.in_progress) && Array.isArray(noDone.waiting));
   assert.ok(h.listTools().find((t) => t.name === "salt_me_work").annotations.readOnlyHint);
 });
 
@@ -139,4 +155,79 @@ test("salt_me_read_chat never shows the raw marker of a report", async () => {
   const h = createMeHandlers({ session: fakeSession(pages), host: "https://salt.test" });
   const res = await h.callTool("salt_me_read_chat", { chat_id: "202" });
   assert.equal(res.messages[0].text, D("Working"));
+});
+
+// The four-lane board (port of salt-fe board.js backgroundBoard, work reports only).
+const at = (now, minsAgo) => now - minsAgo * 60000;
+const rep = (id, status, title, t, extra = {}) => ({ id: `${id}-${t}`, laneId: "L", at: t, withName: "Bot", work: { id, status, title, ...extra } });
+const boardOf = (items, now) => backgroundBoard({ sections: backgroundSections({ items, now }), now });
+
+test("board: lanes hold held up, now, coming up and earlier", () => {
+  const now = new Date(2026, 10, 28, 14, 0, 0).getTime();
+  const items = [
+    rep("a", "running", "Book flights", at(now, 3)),
+    rep("b", "running", "Old crawl", at(now, 30)),
+    rep("c", "waiting", "Pay invoice", at(now, 5), { where: "Checkout", needsKind: "payment", stuck: true }),
+    rep("d", "scheduled", "Weekly digest", at(now, 1), { due: new Date(2026, 10, 28, 16, 30).toISOString() }),
+    rep("e", "scheduled", "Sooner", at(now, 1), { due: new Date(2026, 10, 28, 15, 0).toISOString() }),
+    rep("f", "done", "Summaries", at(now, 120)),
+  ];
+  const b = boardOf(items, now);
+  assert.deepEqual(b.heldUp.map((j) => [j.title, j.state]), [["Pay invoice", "needs_you"], ["Old crawl", "quiet"]]);
+  assert.deepEqual(b.now.map((j) => j.title), ["Book flights"]);
+  assert.deepEqual(b.comingUp.map((j) => j.title), ["Sooner", "Weekly digest"]);
+  assert.deepEqual(b.earlier.map((g) => [g.day, g.jobs.length]), [["Today", 1]]);
+  assert.deepEqual(b.heldUp[0].line, { label: "Stopped at", text: "Checkout" });
+  assert.equal(b.heldUp[0].needs, "Your payment");
+  assert.equal(b.comingUp[0].time.main, "15:00");
+  assert.equal(b.comingUp[0].due, new Date(2026, 10, 28, 15, 0).toISOString());
+});
+
+test("board: a running job goes quiet only after the stale threshold, and back to now on its next report", () => {
+  const now = new Date(2026, 10, 28, 14, 0, 0).getTime();
+  const edge = boardOf([rep("a", "running", "Edge", now - STALE_AFTER_MS)], now);
+  assert.equal(edge.now.length, 1);
+  assert.equal(edge.heldUp.length, 0);
+  const over = boardOf([rep("a", "running", "Edge", now - STALE_AFTER_MS - 1000)], now);
+  assert.equal(over.heldUp[0].state, "quiet");
+  assert.equal(over.heldUp[0].line.label, "Gone quiet");
+  assert.equal(over.heldUp[0].line.text, "No word for 10 min");
+  const back = boardOf([rep("a", "running", "Edge", now - STALE_AFTER_MS - 1000), rep("a", "running", "Edge, still", now - 1000)], now);
+  assert.equal(back.now.length, 1);
+  assert.equal(back.heldUp.length, 0);
+});
+
+test("board: earlier is grouped by day, newest first, with the outcome words", () => {
+  const now = new Date(2026, 10, 28, 9, 0, 0).getTime();
+  const t = (d, h) => new Date(2026, 10, d, h).getTime();
+  const items = [
+    rep("a", "running", "Ask A", t(27, 20) - 5 * 60000),
+    rep("a", "done", "Sent the report", t(27, 20)),
+    rep("b", "failed", "Ask B", t(28, 8)),
+    rep("c", "cancelled", "Ask C", t(28, 7)),
+    rep("d", "done", "Ask D", t(27, 22)),
+  ];
+  const b = boardOf(items, now);
+  assert.deepEqual(b.earlier.map((g) => [g.day, g.jobs.map((j) => j.title)]), [["Today", ["Ask B", "Ask C"]], ["Yesterday", ["Ask D", "Ask A"]]]);
+  assert.equal(b.earlier[0].date, "2026-11-28");
+  assert.equal(b.earlier[0].jobs[0].state, "failed");
+  assert.equal(b.earlier[0].jobs[1].line.text, "You cancelled it. It will not run again.");
+  assert.equal(b.earlier[1].jobs[1].line.text, "Sent the report");
+  assert.equal(b.earlier[1].jobs[1].steps.reports, 2);
+});
+
+test("board: headline and subline use words up to ten, digits after", () => {
+  const now = new Date(2026, 10, 28, 14, 0, 0).getTime();
+  const runs = (n) => Array.from({ length: n }, (_, i) => rep(`r${i}`, "running", `Job ${i}`, now - 1000));
+  assert.equal(boardOf([], now).headline, "Nothing is running.");
+  assert.equal(boardOf([], now).subline, null);
+  assert.equal(boardOf(runs(1), now).headline, "One job is running.");
+  assert.equal(boardOf(runs(11), now).headline, "11 jobs are running.");
+  const held = [rep("h1", "waiting", "H1", now - 1000, { needsKind: "human", stuck: true }), rep("h2", "stuck", "H2", now - 2000)];
+  assert.equal(boardOf([...held, ...runs(3)], now).headline, "Two jobs are held up. Three more are running.");
+  assert.equal(boardOf([held[0], ...runs(2)], now).headline, "One job is held up. Two more are running.");
+  const sched = (i) => rep(`s${i}`, "scheduled", `Sched ${i}`, now - 1000, { due: new Date(2026, 10, 28, 16 + i, 30).toISOString() });
+  const done = (i) => rep(`d${i}`, "done", `Done ${i}`, now - (i + 1) * 60000);
+  assert.equal(boardOf([...runs(1), sched(0), sched(1), sched(2), done(0), done(1)], now).subline, "Three coming up, the next at 16:30. Two finished today.");
+  assert.equal(boardOf([sched(0)], now).subline, "Sched 0 is next, at 16:30.");
 });
