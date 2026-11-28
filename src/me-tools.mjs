@@ -21,7 +21,7 @@ import { toolResult } from "./tool-result.mjs";
 import { cleanMessageText, previewText } from "./me-markers.mjs";
 import { buildGuard, guardBody, sendWithFreshKeys } from "./send-guard.mjs";
 import { createLive } from "./me-live.mjs";
-import { parseWorkReport, backgroundSections, STALE_AFTER_MS } from "./me-work.mjs";
+import { parseWorkReport, backgroundSections, backgroundBoard, STALE_AFTER_MS } from "./me-work.mjs";
 import { encryptForKeys, decryptAttachmentBytes, ENCRYPTED_PLACEHOLDER, MAX_ATTACHMENT_BYTES } from "./me-crypto.mjs";
 
 const PLAIN_ID_RE = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9]+)$/;
@@ -185,6 +185,8 @@ const LIVE_TOOLS = [
       "Shows what agents are doing in the background for the owner in one chat (chat_id or name), exactly as Salt's Background panel does: scheduled, in_progress " +
       "(with stale = no update for 10 minutes), waiting (work that needs the owner, or a question) and done (finished within 24 hours; include_done false leaves it out). " +
       "Each item has id, status, title, detail, agent, kind, started_at, updated_at, lane_id and how many reports it took. " +
+      "`board` is the same work in the four lanes the Background panel draws: held_up (needs you or waiting, then gone quiet), now, coming_up (soonest first) and earlier (grouped by day, newest first), " +
+      "with the panel's headline and subline sentences; each job has state, line {label, text}, last, time {main, sub} in the panel's words, progress, started_at, updated_at and step counts. " +
       `Reads the chat's private lanes, decrypted on this computer. ${DATA_NOTE}`,
     inputSchema: {
       type: "object",
@@ -797,6 +799,41 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     return out;
   };
 
+  /** One board job as the tool returns it: snake_case like the lists beside it, every agent-written word labelled as data. */
+  const shapeBoardJob = (j) => ({
+    key: j.key,
+    id: j.key.slice(j.key.indexOf(":") + 1),
+    state: j.state,
+    kind: j.kind,
+    agent: { name: j.agentName || null },
+    title: wrapData(j.title),
+    line: j.line ? { label: j.line.label, text: wrapData(j.line.text) } : null,
+    needs: j.needs ? wrapData(j.needs) : null,
+    last: j.last ? wrapData(j.last) : null,
+    time: j.time,
+    progress: j.progress,
+    started_at: j.startedAt,
+    updated_at: j.updatedAt,
+    ...(j.at ? { at: j.at } : {}),
+    ...(j.due ? { due: j.due } : {}),
+    ...(j.repeat ? { repeat: j.repeat } : {}),
+    lane_id: j.laneId,
+    steps: j.steps,
+  });
+
+  const shapeBoard = (board) => {
+    const mentionsTitle = board.comingUp.some((j) => j.title && board.subline && board.subline.includes(j.title));
+    return {
+      headline: board.headline,
+      subline: board.subline && mentionsTitle ? wrapData(board.subline) : board.subline,
+      held_up: board.heldUp.map(shapeBoardJob),
+      now: board.now.map(shapeBoardJob),
+      coming_up: board.comingUp.map(shapeBoardJob),
+      earlier: board.earlier.map((g) => ({ day: g.day, date: g.date, jobs: g.jobs.map(shapeBoardJob) })),
+      empty: board.empty,
+    };
+  };
+
   /** The work reports in one lane, newest page first, paging back only while pages still hold reports (at most 6 pages). */
   async function laneReports(laneId, fallbackName) {
     const items = [];
@@ -846,6 +883,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
       waiting: sections.waiting.map((r) => shapeWork(r, now)),
       done: sections.done.map((r) => shapeWork(r, now)),
       lanes_read: lanes.length,
+      board: shapeBoard(backgroundBoard({ sections, now })),
     };
   }
 
