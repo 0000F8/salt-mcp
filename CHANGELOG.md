@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Wake, effect and room-control tools** (15 SDK actions from salt-agent-sdk 0.43.0: `wake_*`, `effect_*`, `room_*`), each annotated in `src/annotations.mjs`. 74 local tools. The dependency range moves from `^0.40.0` to `^0.43.0` when the SDK is published; until then this branch was tested against the local SDK worktree (`npm install --no-save`), so `package.json` and the lockfile are unchanged.
+- **Wake, effect and room-control tools** (15 SDK actions from salt-agent-sdk 0.43.0: `wake_*`, `effect_*`, `room_*`), plus `chat_delegations_list` and `room_set_state_folder` from 0.44.0, each annotated in `src/annotations.mjs`. The dependency range moves to `^0.44.0`; the images (`Dockerfile`, `salt-deploy/docker/mcp.Dockerfile`) strip that dependency and install the sibling SDK repo packed from source, so nothing needs the npm release. `sdk.ref` names the SDK commit. Test helpers remove their `salt-*` temp dirs (`tests/support/cleanup-tmp.mjs`).
 
 ## 0.5.0 — 2026-11-18
 

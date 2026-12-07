@@ -83,6 +83,13 @@ const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(b
  *   password?: string, vaultPassword?: string, signInStatus?: number, messageCount?: number,
  * }} options
  */
+// Neither all-upper nor all-lower, whatever the fingerprint: lowercase only the first letter a-f
+// (the old head/tail split equalled the lowercase form whenever the first 8 characters were all digits).
+function mixCase(fp) {
+  const i = fp.search(/[A-F]/);
+  return i < 0 ? fp : `${fp.slice(0, i)}${fp[i].toLowerCase()}${fp.slice(i + 1)}`;
+}
+
 export async function makeWorld({ lockMode = "login", scheme = "vault", wrapCase = "upper", password = PASSWORD, vaultPassword = VAULT_PASSWORD, signInStatus, messageCount = 25, authIterations = TEST_ITERATIONS } = {}) {
   const openpgp = await loadOpenpgp();
   const keys = await pgpKeys();
@@ -93,7 +100,7 @@ export async function makeWorld({ lockMode = "login", scheme = "vault", wrapCase
 
   let userKey;
   if (scheme === "vault") {
-    const aadFingerprint = wrapCase === "lower" ? keys.me.fingerprint.toLowerCase() : wrapCase === "mixed" ? `${servedFingerprint.slice(0, 8)}${servedFingerprint.slice(8).toLowerCase()}` : servedFingerprint;
+    const aadFingerprint = wrapCase === "lower" ? keys.me.fingerprint.toLowerCase() : wrapCase === "mixed" ? mixCase(servedFingerprint) : servedFingerprint;
     userKey = {
       public_fingerprint: servedFingerprint,
       encryption_scheme: "vault",
