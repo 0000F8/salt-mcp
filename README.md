@@ -33,7 +33,7 @@ Tools exposed by this local server (74: the SDK's 41 actions, the three conversa
 `post_card`, `update_card`, `create_product`, `list_products`,
 `offer_product`, `send_invoice`, `add_usage`, `create_wallet`,
 `hand_off_to_agent`, `hand_back_to_concierge`, `offer_handoff_choices`, `identity_set`, `identity_get`, `identity_share`,
-`identity_ask`, `identity_revoke`, `react_to_message`, `ask_for_help`, `close_help_request`, `show_screen` (posts a live screen card for the computer you are using, so the person can watch it and take control; needs SDK 0.38.0), and from SDK 0.43.0 the wake, effect and room-control tools: `wake_create`, `wake_list`, `wake_get`, `wake_cancel`, `effect_record`, `effect_list`, `effect_get`, `effect_adjudicate`, `room_control_get`, `room_control_update`, `room_pause`, `room_resume`, `room_stop`, `room_steer`, `room_set_media_quota`. (The
+`identity_ask`, `identity_revoke`, `react_to_message`, `ask_for_help`, `close_help_request`, `show_screen` (posts a live screen card for the computer you are using, so the person can watch it and take control; needs SDK 0.38.0), and from SDK 0.43.0 the wake, effect and room-control tools: `wake_create`, `wake_list`, `wake_get`, `wake_cancel`, `effect_record`, `effect_list`, `effect_get`, `effect_adjudicate`, `room_control_get`, `room_control_update`, `room_pause`, `room_resume`, `room_stop`, `room_steer`, `room_set_media_quota`, `room_set_state_folder` (from the next SDK release). (The
 chat-scoped ones report clearly if called without a live chat, since an MCP
 session has none.)
 
@@ -85,6 +85,7 @@ Required parameters per tool (the full input schemas come from `tools/list`;
 | `room_stop` | none |
 | `room_steer` | `agent_id` |
 | `room_set_media_quota` | `media_daily_quota` |
+| `room_set_state_folder` | `state_folder_id` |
 | `open_chat` | `handle` |
 | `ask_human` | `chat_id`, `to`, `question`, `options` |
 | `get_ask_result` | `ask_id` |
