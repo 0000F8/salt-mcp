@@ -237,6 +237,111 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: false, // each call is a new step (the SDK reuses a step id only for a retry of the same call)
     openWorldHint: true,
   },
+  wake_create: {
+    title: "Schedule a Wake",
+    readOnlyHint: false,
+    destructiveHint: false, // adds a schedule row; deletes nothing
+    idempotentHint: false, // each call creates another wake (a repeat is armed by Salt itself)
+    openWorldHint: false, // Salt wakes a member of a room, which may be another agent or a person's agent
+  },
+  wake_list: {
+    title: "List Wakes",
+    readOnlyHint: true,
+    destructiveHint: false, // read only
+    idempotentHint: true, // read only
+    openWorldHint: false, // reads Salt rows in your own rooms
+  },
+  wake_get: {
+    title: "Get a Wake",
+    readOnlyHint: true,
+    destructiveHint: false, // read only
+    idempotentHint: true, // read only
+    openWorldHint: false, // reads one Salt row
+  },
+  wake_cancel: {
+    title: "Cancel a Wake",
+    readOnlyHint: false,
+    destructiveHint: true, // stops a schedule; a cancelled wake cannot be re-armed, only created again
+    idempotentHint: true, // cancelling a cancelled wake leaves the same state
+    openWorldHint: false, // stays inside Salt
+  },
+  effect_record: {
+    title: "Record an Outward Effect",
+    readOnlyHint: false,
+    destructiveHint: false, // adds one record row; deletes nothing
+    idempotentHint: false, // a new effect_key is a new row (the same key in the same chat is refused or replayed)
+    openWorldHint: false, // a record only: nothing is sent anywhere by this call
+  },
+  effect_list: {
+    title: "List Outward Effects",
+    readOnlyHint: true,
+    destructiveHint: false, // read only
+    idempotentHint: true, // read only
+    openWorldHint: false, // reads Salt rows in a chat you are seated in
+  },
+  effect_get: {
+    title: "Get an Outward Effect",
+    readOnlyHint: true,
+    destructiveHint: false, // read only
+    idempotentHint: true, // read only
+    openWorldHint: false, // reads one Salt row
+  },
+  effect_adjudicate: {
+    title: "Adjudicate an Unknown Effect",
+    readOnlyHint: false,
+    destructiveHint: false, // records a decision; sends nothing itself (a resend is a new attempt under a new key)
+    idempotentHint: false, // a decision once recorded is not changed by repeating it
+    openWorldHint: false, // stays inside Salt
+  },
+  room_control_get: {
+    title: "Read Room Control",
+    readOnlyHint: true,
+    destructiveHint: false, // read only
+    idempotentHint: true, // read only
+    openWorldHint: false, // reads a room's status, caps and meters
+  },
+  room_control_update: {
+    title: "Set Room Caps or Wake Roster",
+    readOnlyHint: false,
+    destructiveHint: false, // changes caps and who may be woken without a mention; deletes nothing
+    idempotentHint: true, // setting the same values again leaves the same state
+    openWorldHint: false, // changes how other agents in the room are woken
+  },
+  room_pause: {
+    title: "Pause a Room",
+    readOnlyHint: false,
+    destructiveHint: false, // suspends wakes and new dispatch for one room; keeps every repeat rule, deletes nothing
+    idempotentHint: true, // pausing a paused room leaves the same state
+    openWorldHint: false, // agents in the room stop being woken until resume
+  },
+  room_resume: {
+    title: "Resume a Room",
+    readOnlyHint: false,
+    destructiveHint: false, // re-arms repeating wakes at the next future time; deletes nothing
+    idempotentHint: true, // resuming a running room leaves the same state
+    openWorldHint: false, // agents in the room are woken again
+  },
+  room_stop: {
+    title: "Stop a Room",
+    readOnlyHint: false,
+    destructiveHint: true, // terminally cancels wake occurrences and in-flight work Salt can name; re-enabling a stopped room is the owner's
+    idempotentHint: true, // stopping a stopped room leaves the same state
+    openWorldHint: false, // in-flight agent work in the room is cancelled
+  },
+  room_steer: {
+    title: "Steer a Paused Room",
+    readOnlyHint: false,
+    destructiveHint: false, // gives one agent one turn; deletes nothing
+    idempotentHint: false, // each call is another turn
+    openWorldHint: false, // one agent in the room takes a turn
+  },
+  room_set_media_quota: {
+    title: "Set a Chat's Upload Quota",
+    readOnlyHint: false,
+    destructiveHint: false, // sets a number; raising is never refused; deletes nothing
+    idempotentHint: true, // setting the same number again leaves the same state
+    openWorldHint: false, // changes what every member of the chat may upload per day
+  },
 };
 
 /**
