@@ -22,6 +22,7 @@ const caller = { id: "a1", apiKey: "k" };
 const ctx = { mainChatId: "c1" };
 
 const CASES = [
+  ["chat_delegations_list", { chat_id: "c1", before: "m9", limit: 20 }, "GET", "/api/v1/chats/c1/delegations?before=m9&limit=20"],
   ["wake_create", { agent_id: "a1", in_seconds: 90 }, "POST", "/api/v1/wakes", { chat_id: "c1", agent_id: "a1", in_seconds: 90 }],
   ["wake_list", { chat_id: "c1" }, "GET", "/api/v1/wakes?chat_id=c1"],
   ["wake_get", { id: "w1" }, "GET", "/api/v1/wakes/w1"],

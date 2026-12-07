@@ -342,6 +342,13 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // setting the same number again leaves the same state
     openWorldHint: false, // changes what every member of the chat may upload per day
   },
+  chat_delegations_list: {
+    title: "Read a Chat's Delegation Trail",
+    readOnlyHint: true,
+    destructiveHint: false, // read only
+    idempotentHint: true, // reading changes nothing
+    openWorldHint: false, // ids and the trail of one chat the caller sits in
+  },
   room_set_state_folder: {
     title: "Set a Chat's State Folder",
     readOnlyHint: false,
