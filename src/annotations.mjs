@@ -342,6 +342,13 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // setting the same number again leaves the same state
     openWorldHint: false, // changes what every member of the chat may upload per day
   },
+  room_set_state_folder: {
+    title: "Set a Chat's State Folder",
+    readOnlyHint: false,
+    destructiveHint: false, // sets a pointer to a folder; the folder and its files are untouched
+    idempotentHint: true, // setting the same folder again leaves the same state
+    openWorldHint: false, // records which folder the room's panel and agents read state from
+  },
 };
 
 /**

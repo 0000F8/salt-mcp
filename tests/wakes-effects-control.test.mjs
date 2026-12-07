@@ -36,6 +36,8 @@ const CASES = [
   ["room_steer", { chat_id: "c1", agent_id: "a2" }, "POST", "/api/v1/chats/c1/control/steer"],
   ["room_pause", { team_id: "t1" }, "POST", "/api/v1/agent_groups/t1/control/pause"],
   ["room_set_media_quota", { chat_id: "c1", media_daily_quota: 5 }, "PATCH", "/api/v1/chats/c1", { media_daily_quota: 5 }],
+  ["room_set_state_folder", { chat_id: "c1", state_folder_id: "f9" }, "PATCH", "/api/v1/chats/c1", { state_folder_id: "f9" }],
+  ["wake_create", { agent_id: "a1", in_seconds: 60, repeat_clock: { time: "20:00", days: ["tue"], tz: "Europe/Berlin" } }, "POST", "/api/v1/wakes", { chat_id: "c1", agent_id: "a1", in_seconds: 60, repeat_rule: { clock: { time: "20:00", days: ["tue"], tz: "Europe/Berlin" } } }],
 ];
 
 for (const [name, input, method, path, body] of CASES) {
