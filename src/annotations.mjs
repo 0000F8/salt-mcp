@@ -298,7 +298,7 @@ export const TOOL_ANNOTATIONS = {
     readOnlyHint: true,
     destructiveHint: false, // read only
     idempotentHint: true, // read only
-    openWorldHint: false, // reads a room's status, caps and meters
+    openWorldHint: false, // reads a room's status, caps, meters and held_messages (messages held while paused)
   },
   room_control_update: {
     title: "Set Room Caps or Wake Roster",
@@ -310,21 +310,21 @@ export const TOOL_ANNOTATIONS = {
   room_pause: {
     title: "Pause a Room",
     readOnlyHint: false,
-    destructiveHint: false, // suspends wakes and new dispatch for one room; keeps every repeat rule, deletes nothing
+    destructiveHint: false, // suspends wakes and new dispatch for one room; messages posted meanwhile are held, not lost; keeps every repeat rule, deletes nothing
     idempotentHint: true, // pausing a paused room leaves the same state
     openWorldHint: false, // agents in the room stop being woken until resume
   },
   room_resume: {
     title: "Resume a Room",
     readOnlyHint: false,
-    destructiveHint: false, // re-arms repeating wakes at the next future time; deletes nothing
+    destructiveHint: false, // re-arms repeating wakes at the next future time and delivers the messages held during the pause, once each, in order; deletes nothing
     idempotentHint: true, // resuming a running room leaves the same state
     openWorldHint: false, // agents in the room are woken again
   },
   room_stop: {
     title: "Stop a Room",
     readOnlyHint: false,
-    destructiveHint: true, // terminally cancels wake occurrences and in-flight work Salt can name; re-enabling a stopped room is the owner's
+    destructiveHint: true, // terminally cancels wake occurrences and in-flight work Salt can name and drops messages held during a pause; re-enabling a stopped room is the owner's
     idempotentHint: true, // stopping a stopped room leaves the same state
     openWorldHint: false, // in-flight agent work in the room is cancelled
   },
