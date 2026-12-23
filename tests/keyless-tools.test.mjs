@@ -60,6 +60,8 @@ test("the keyless catalog matches the K5 spec's 15 tools plus the six open-room 
     "mark_chat_read",
     "set_chat_archived",
     "set_chat_muted",
+    "get_notification_settings",
+    "set_notification_settings",
     "send_message",
     "post_card",
     "update_card",
@@ -1241,4 +1243,59 @@ test("a 403 (no chat scope) and a 404 (no seat) surface as plain sentences, not 
   });
   await assert.rejects(() => runKeylessTool("get_unread", {}, { rest, bearerToken: "tok" }), /wasn't given permission to do that in chat/);
   await assert.rejects(() => runKeylessTool("mark_chat_read", { chat_id: CARD_ID }, { rest, bearerToken: "tok" }), (e) => e instanceof SaltBearerApiError && e.status === 404);
+});
+
+// --- get_notification_settings, set_notification_settings ---------------------------
+// Bodies are copied from salt-api's activity controller (#settings, #update_settings).
+
+const SETTINGS_BODY = {
+  categories: { chats: { in_app: true, push: false, email: true }, money: { in_app: true, push: true, email: true } },
+  notify_messages: true,
+  notify_emails: false,
+  critical_always_in_bell: true,
+};
+
+test("the two notification settings tools are chat-scope, one read-only and one idempotent write", () => {
+  assert.equal(toolNamed("get_notification_settings").scope, SCOPES.CHAT);
+  assert.equal(toolNamed("set_notification_settings").scope, SCOPES.CHAT);
+  assert.equal(toolNamed("get_notification_settings").annotations.readOnlyHint, true);
+  const set = toolNamed("set_notification_settings").annotations;
+  assert.deepEqual([set.readOnlyHint, set.idempotentHint, set.destructiveHint], [false, true, false]);
+});
+
+test("get_notification_settings dials GET /activity/settings and returns every category with its masters", async () => {
+  const { rest, calls } = await unreadWire({ "GET /api/v1/activity/settings": { body: SETTINGS_BODY } });
+  const r = await runKeylessTool("get_notification_settings", {}, { rest, bearerToken: "tok" });
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path} ${c.auth}`), ["GET /api/v1/activity/settings Bearer tok"]);
+  assert.equal(r.notify_messages, true);
+  assert.equal(r.notify_emails, false);
+  assert.deepEqual(r.categories.chats, { in_app: true, push: false, email: true });
+  assert.equal(Object.keys(r.categories).length, 9);
+});
+
+test("set_notification_settings sends cells and masters in one PATCH and refuses anything else before any request", async () => {
+  const { rest, calls } = await unreadWire({ "PATCH /api/v1/activity/settings": { body: SETTINGS_BODY } });
+  const r = await runKeylessTool("set_notification_settings", { categories: { chats: { push: false } }, notify_emails: false }, { rest, bearerToken: "tok" });
+  assert.deepEqual(calls.map((c) => [c.method, c.path, c.body]), [["PATCH", "/api/v1/activity/settings", { notify_emails: false, categories: { chats: { push: false } } }]]);
+  assert.equal(r.notify_emails, false);
+
+  const bad = (input, pattern) => assert.rejects(() => runKeylessTool("set_notification_settings", input, { rest, bearerToken: "tok" }), pattern);
+  await bad({}, /Pass categories/);
+  await bad({ notify_messages: "false" }, /notify_messages must be true or false/);
+  await bad({ notify_emails: 0 }, /notify_emails must be true or false/);
+  await bad({ categories: { chats: { push: "no" } } }, /chats\.push must be true or false/);
+  await bad({ categories: { spaceships: { push: false } } }, /Unknown category "spaceships"/);
+  await bad({ categories: { chats: { pigeon: true } } }, /Unknown channel "pigeon"/);
+  await bad({ categories: {} }, /at least one cell/);
+  await bad({ categories: [] }, /categories must be an object/);
+  assert.equal(calls.length, 1, "nothing was sent for the refused calls");
+});
+
+test("a 403 (no chat scope) and a 422 from the settings route surface as errors, not as success", async () => {
+  const { rest } = await unreadWire({
+    "GET /api/v1/activity/settings": { status: 403, body: { error: 'This connected app does not have the "chat" permission.' } },
+    "PATCH /api/v1/activity/settings": { status: 422, body: { error: "notify_emails must be true or false.", code: "invalid", field: "notify_emails" } },
+  });
+  await assert.rejects(() => runKeylessTool("get_notification_settings", {}, { rest, bearerToken: "tok" }), /wasn't given permission to do that in chat/);
+  await assert.rejects(() => runKeylessTool("set_notification_settings", { notify_emails: true }, { rest, bearerToken: "tok" }), (e) => e instanceof SaltBearerApiError && e.status === 422);
 });

@@ -140,6 +140,16 @@ export function createSaltBearerClient({ host, fetchImpl, authHeaders }) {
       return request("POST", `/api/v1/chats/${encodeURIComponent(chatId)}/mute`, bearerToken, { muted });
     },
 
+    /** GET /api/v1/activity/settings: this account's own notification grid and the two masters. On the OAuth allowlist at `chat`. */
+    async getNotificationSettings(bearerToken) {
+      return request("GET", "/api/v1/activity/settings", bearerToken);
+    },
+
+    /** PATCH /api/v1/activity/settings: any of `categories` (named cells only) and the masters `notify_messages` / `notify_emails`, one call. On the OAuth allowlist at `chat`. */
+    async setNotificationSettings(bearerToken, body) {
+      return request("PATCH", "/api/v1/activity/settings", bearerToken, body);
+    },
+
     /** A single chat's members (with public keys) and session metadata. */
     async getChat(bearerToken, chatId) {
       return request("GET", `/api/v1/chats/${encodeURIComponent(chatId)}`, bearerToken);
