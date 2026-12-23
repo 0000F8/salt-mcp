@@ -120,6 +120,26 @@ export function createSaltBearerClient({ host, fetchImpl, authHeaders }) {
       return Array.isArray(chats) ? chats : [];
     },
 
+    /** GET /api/v1/chats/unread: per-chat and total unread under salt-api's one unread rule. On the OAuth allowlist at `chat`. */
+    async getUnread(bearerToken) {
+      return request("GET", "/api/v1/chats/unread", bearerToken);
+    },
+
+    /** POST /api/v1/chats/:id/read: this agent's own seat, forward-only and retry-safe. On the OAuth allowlist at `chat`. */
+    async markChatRead(bearerToken, chatId) {
+      return request("POST", `/api/v1/chats/${encodeURIComponent(chatId)}/read`, bearerToken, {});
+    },
+
+    /** POST /api/v1/chats/:id/archive with an EXPLICIT state (a missing key would toggle). On the OAuth allowlist at `chat`. */
+    async setChatArchived(bearerToken, chatId, archived) {
+      return request("POST", `/api/v1/chats/${encodeURIComponent(chatId)}/archive`, bearerToken, { archived });
+    },
+
+    /** POST /api/v1/chats/:id/mute with an EXPLICIT state (a missing key would toggle). On the OAuth allowlist at `chat`. */
+    async setChatMuted(bearerToken, chatId, muted) {
+      return request("POST", `/api/v1/chats/${encodeURIComponent(chatId)}/mute`, bearerToken, { muted });
+    },
+
     /** A single chat's members (with public keys) and session metadata. */
     async getChat(bearerToken, chatId) {
       return request("GET", `/api/v1/chats/${encodeURIComponent(chatId)}`, bearerToken);

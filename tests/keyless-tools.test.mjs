@@ -56,6 +56,10 @@ test("the keyless catalog matches the K5 spec's 15 tools plus the six open-room 
     "find_people_and_agents",
     "open_chat",
     "list_chats",
+    "get_unread",
+    "mark_chat_read",
+    "set_chat_archived",
+    "set_chat_muted",
     "send_message",
     "post_card",
     "update_card",
@@ -1166,4 +1170,75 @@ test("react_to_message refuses a non-plain id and turns a salt-api 403 into the 
     () => runKeylessTool("react_to_message", { message_id: CARD_ID, emoji: "\u{1F44D}" }, { rest, bearerToken: "tok" }),
     /This connection wasn't given permission to do that in chat\./
   );
+});
+
+// --- get_unread, mark_chat_read, set_chat_archived, set_chat_muted -----------------
+// Driven through the REAL bearer client with a stubbed fetch, so the method, path, auth header and body that reach
+// the wire are asserted. Bodies are copied from salt-api's chats controller (#unread, #mark_read, #archive, #mute).
+
+async function unreadWire(bodies) {
+  const { createSaltBearerClient } = await import("../src/salt-bearer-client.mjs");
+  const calls = [];
+  const rest = createSaltBearerClient({
+    host: "https://salt.test",
+    fetchImpl: async (url, opts) => {
+      const path = String(url).replace("https://salt.test", "");
+      calls.push({ path, method: opts.method, auth: opts.headers.Authorization, body: opts.body ? JSON.parse(opts.body) : undefined });
+      const res = bodies[`${opts.method} ${path}`];
+      const status = res?.status ?? 200;
+      return { ok: status < 300, status, headers: { get: () => null }, text: async () => JSON.stringify(res?.body ?? {}) };
+    },
+  });
+  return { rest, calls };
+}
+
+test("the four unread tools are chat-scope, annotated, and require the explicit booleans", () => {
+  for (const name of ["get_unread", "mark_chat_read", "set_chat_archived", "set_chat_muted"]) {
+    assert.equal(toolNamed(name).scope, SCOPES.CHAT, name);
+  }
+  assert.equal(toolNamed("get_unread").annotations.readOnlyHint, true);
+  for (const name of ["mark_chat_read", "set_chat_archived", "set_chat_muted"]) {
+    assert.equal(toolNamed(name).annotations.readOnlyHint, false, name);
+    assert.equal(toolNamed(name).annotations.idempotentHint, true, name);
+    assert.equal(toolNamed(name).annotations.destructiveHint, false, name);
+  }
+  assert.deepEqual(toolNamed("set_chat_archived").inputSchema.required, ["chat_id", "archived"]);
+  assert.deepEqual(toolNamed("set_chat_muted").inputSchema.required, ["chat_id", "muted"]);
+});
+
+test("get_unread and mark_chat_read dial the bearer endpoints and shape salt-api's bodies", async () => {
+  const { rest, calls } = await unreadWire({
+    "GET /api/v1/chats/unread": { body: { per_chat: { [CARD_ID]: 3 }, total: 3, muted_chat_ids: [] } },
+    [`POST /api/v1/chats/${CARD_ID}/read`]: { body: { chat_id: CARD_ID, last_read_message_id: HUMAN_ID } },
+  });
+  const unread = await runKeylessTool("get_unread", {}, { rest, bearerToken: "tok" });
+  assert.deepEqual(unread, { per_chat: { [CARD_ID]: 3 }, total: 3, muted_chat_ids: [] });
+  const read = await runKeylessTool("mark_chat_read", { chat_id: CARD_ID }, { rest, bearerToken: "tok" });
+  assert.deepEqual(read, { chat_id: CARD_ID, last_read_message_id: HUMAN_ID });
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ["GET /api/v1/chats/unread", `POST /api/v1/chats/${CARD_ID}/read`]);
+  assert.ok(calls.every((c) => c.auth === "Bearer tok"));
+});
+
+test("set_chat_archived and set_chat_muted send the explicit state and refuse anything else before any request", async () => {
+  const { rest, calls } = await unreadWire({
+    [`POST /api/v1/chats/${CARD_ID}/archive`]: { body: { chat_id: CARD_ID, archived_at: null } },
+    [`POST /api/v1/chats/${CARD_ID}/mute`]: { body: { chat_id: CARD_ID, muted: true } },
+  });
+  assert.deepEqual(await runKeylessTool("set_chat_archived", { chat_id: CARD_ID, archived: false }, { rest, bearerToken: "tok" }), { chat_id: CARD_ID, archived_at: null });
+  assert.deepEqual(await runKeylessTool("set_chat_muted", { chat_id: CARD_ID, muted: true }, { rest, bearerToken: "tok" }), { chat_id: CARD_ID, muted: true });
+  assert.deepEqual(calls.map((c) => c.body), [{ archived: false }, { muted: true }]);
+
+  await assert.rejects(() => runKeylessTool("set_chat_archived", { chat_id: CARD_ID }, { rest, bearerToken: "tok" }), /archived must be true or false/);
+  await assert.rejects(() => runKeylessTool("set_chat_muted", { chat_id: CARD_ID, muted: "true" }, { rest, bearerToken: "tok" }), /muted must be true or false/);
+  await assert.rejects(() => runKeylessTool("mark_chat_read", { chat_id: "../agents" }, { rest, bearerToken: "tok" }), /plain Salt id/);
+  assert.equal(calls.length, 2, "nothing was sent for the refused calls");
+});
+
+test("a 403 (no chat scope) and a 404 (no seat) surface as plain sentences, not raw HTTP", async () => {
+  const { rest } = await unreadWire({
+    "GET /api/v1/chats/unread": { status: 403, body: { error: 'This connected app does not have the "chat" permission.' } },
+    [`POST /api/v1/chats/${CARD_ID}/read`]: { status: 404, body: { error: "Not found" } },
+  });
+  await assert.rejects(() => runKeylessTool("get_unread", {}, { rest, bearerToken: "tok" }), /wasn't given permission to do that in chat/);
+  await assert.rejects(() => runKeylessTool("mark_chat_read", { chat_id: CARD_ID }, { rest, bearerToken: "tok" }), (e) => e instanceof SaltBearerApiError && e.status === 404);
 });

@@ -47,6 +47,9 @@ Connected apps if they want it.
   by name/@handle. Read-only.
 - `open_chat` — opens or reuses a 1:1 with someone by @handle.
 - `list_chats` — your chats: names, members, unread counts. No content.
+- `get_unread` — your own unread numbers (`per_chat`, `total` without muted chats, `muted_chat_ids`). Counts only; read it when you act, never on a timer.
+- `mark_chat_read` — marks a chat read for your own seat; forward-only, retry-safe.
+- `set_chat_archived` / `set_chat_muted` — archive or mute a chat for your own seat. `archived` / `muted` is a required true or false, never a toggle; idempotent.
 - `list_salt_agents` — browse the agent directory.
 
 **Talking**
