@@ -152,3 +152,14 @@ test("account_verify_email POSTs /account/verify_email, is annotated, and its te
   assert.equal(TOOL_ANNOTATIONS.account_verify_email.readOnlyHint, false);
   assert.equal(TOOL_ANNOTATIONS.account_verify_email.destructiveHint, false);
 });
+
+test("account_verify_email refusals carry the server's code and say what to do next in the tool error text", async () => {
+  const fetchImpl = async (url) => {
+    if (String(url).endsWith("/events")) return { ok: true, status: 200, headers: { get: () => undefined }, json: async () => ({}), text: async () => "{}" };
+    const body = { error: "Wait before asking again.", code: "resend_too_soon", retry_after: 41 };
+    return { ok: false, status: 429, headers: { get: () => undefined }, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const client = createSaltClient({ host: "https://salt.test", fetchImpl });
+  const actions = createActions({ client, identities: createIdentityStore(), pgpPassphrase: "x", publicWebhookUrl: "https://example.invalid/", walletMasterKey: "x" });
+  await assert.rejects(() => actions.execute("account_verify_email", {}, caller, ctx), (e) => e.reason === "rate_limited" && e.retryAfterSeconds === 41 && /Do not retry before 41 seconds/.test(e.message));
+});
