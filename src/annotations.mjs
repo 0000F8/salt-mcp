@@ -209,6 +209,13 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // closing an already-closed request leaves the same state
     openWorldHint: true, // the person's phone stops showing the computer's screen
   },
+  device_session_withdraw: {
+    title: "Withdraw a Waiting Device Request",
+    readOnlyHint: false,
+    destructiveHint: false, // ends the agent's own request for control while it is still waiting; deletes nothing and never touches a live session
+    idempotentHint: true, // withdrawing again leaves the same state (an ended request stays ended; a live one answers not_waiting)
+    openWorldHint: true, // the person's computer stops being asked and the next agent in its queue moves up
+  },
   show_screen: {
     title: "Show the Screen",
     readOnlyHint: false,
