@@ -71,3 +71,51 @@ test("the four tools are annotated with the right read/write hints and require t
   assert.deepEqual(def("chat_set_archived").schema.required, ["archived"]);
   assert.deepEqual(def("chat_set_muted").schema.required, ["muted"]);
 });
+
+// Notification settings (SDK 0.45.0): grid cells and the two masters.
+const SETTINGS_BODY = { categories: { chats: { in_app: true, push: false, email: true } }, notify_messages: false, notify_emails: true, critical_always_in_bell: true };
+
+test("notification_settings_get and _set reach /activity/settings with the named cells", async () => {
+  const calls = [];
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url: String(url).replace("https://salt.test", ""), method: opts?.method, body: opts?.body ? JSON.parse(opts.body) : undefined });
+    return { ok: true, status: 200, headers: { get: () => undefined }, json: async () => SETTINGS_BODY, text: async () => JSON.stringify(SETTINGS_BODY) };
+  };
+  const client = createSaltClient({ host: "https://salt.test", fetchImpl });
+  const actions = createActions({ client, identities: createIdentityStore(), pgpPassphrase: "x", publicWebhookUrl: "https://example.invalid/", walletMasterKey: "x" });
+  assert.deepEqual(await actions.execute("notification_settings_get", {}, caller, ctx), SETTINGS_BODY);
+  await actions.execute("notification_settings_set", { categories: { chats: { push: false }, money: { email: false } } }, caller, ctx);
+  const wire = calls.filter((c) => c.url !== "/api/v1/events");
+  assert.deepEqual(wire.map((c) => `${c.method} ${c.url}`), ["GET /api/v1/activity/settings", "PATCH /api/v1/activity/settings"]);
+  assert.deepEqual(wire[1].body, { categories: { chats: { push: false }, money: { email: false } } });
+  await assert.rejects(() => actions.execute("notification_settings_set", { categories: { chats: { push: "no" } } }, caller, ctx), /chats\.push must be true or false/);
+  await assert.rejects(() => actions.execute("notification_settings_set", {}, caller, ctx), TypeError);
+  assert.equal(calls.filter((c) => c.url !== "/api/v1/events").length, 2, "refused calls sent nothing");
+});
+
+test("notification_masters_set posts only the masters named, as real booleans", async () => {
+  const calls = [];
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url: String(url).replace("https://salt.test", ""), method: opts?.method, body: opts?.body ? JSON.parse(opts.body) : undefined });
+    const body = { id: "a1", notify_messages: false, notify_emails: true };
+    return { ok: true, status: 200, headers: { get: () => undefined }, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const client = createSaltClient({ host: "https://salt.test", fetchImpl });
+  const actions = createActions({ client, identities: createIdentityStore(), pgpPassphrase: "x", publicWebhookUrl: "https://example.invalid/", walletMasterKey: "x" });
+  assert.deepEqual(await actions.execute("notification_masters_set", { notify_messages: false }, caller, ctx), { notify_messages: false, notify_emails: true });
+  const wire = calls.filter((c) => c.url !== "/api/v1/events");
+  assert.equal(wire.length, 1);
+  assert.equal(wire[0].method, "POST");
+  assert.equal(wire[0].url, "/api/v1/account");
+  assert.deepEqual(wire[0].body, { notify_messages: false });
+  await assert.rejects(() => actions.execute("notification_masters_set", {}, caller, ctx), /notifyMessages and\/or notifyEmails/);
+  await assert.rejects(() => actions.execute("notification_masters_set", { notify_emails: "off" }, caller, ctx), /notifyEmails must be true or false/);
+});
+
+test("the notification settings tools are annotated, the read one read-only and the writes idempotent", () => {
+  assert.equal(TOOL_ANNOTATIONS.notification_settings_get.readOnlyHint, true);
+  for (const n of ["notification_settings_set", "notification_masters_set"]) {
+    assert.equal(TOOL_ANNOTATIONS[n].readOnlyHint, false, n);
+    assert.equal(TOOL_ANNOTATIONS[n].idempotentHint, true, n);
+  }
+});
