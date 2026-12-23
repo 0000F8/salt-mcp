@@ -2,6 +2,7 @@
 
 ## 0.9.0 — 2026-12-23
 
+- **`device_session_stop`** (SDK action from salt-agent-sdk 0.47.0, `POST /api/v1/device_sessions/:id/stop`): end a device session you hold or requested, waiting or working; idempotent; answers `outcome: stopped | already_ended | not_found`. Annotated destructive (it can cut off work in progress), idempotent, open-world; local server only; same `ahead` allowance as below.
 - **`device_session_withdraw`** (SDK action from salt-agent-sdk 0.47.0, `DELETE /api/v1/device_sessions/:id`): take back a request for control of a person's computer that is still waiting (queued, or asked and not yet delivered or answered). Answers `outcome: withdrawn | not_waiting | not_found` (409 and 404 are results, not errors). Annotated in `src/annotations.mjs` as a non-destructive, idempotent, open-world write; local server only (not in the hosted keyless catalog). Annotated ahead of the SDK release (the `ahead` allowance in `tests/annotations.test.mjs`); **the dependency range stays `^0.46.0` and `sdk.ref` is unchanged until salt-agent-sdk 0.47.0 is published**, then move both and delete the allowance.
 
 ## 0.8.0 — 2026-12-23
