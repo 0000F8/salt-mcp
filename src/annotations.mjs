@@ -349,6 +349,34 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // reading changes nothing
     openWorldHint: false, // ids and the trail of one chat the caller sits in
   },
+  unread_get: {
+    title: "Get My Unread Counts",
+    readOnlyHint: true,
+    destructiveHint: false, // read only
+    idempotentHint: true, // reading changes nothing
+    openWorldHint: false, // counts for your own seats only, never message content
+  },
+  chat_mark_read: {
+    title: "Mark a Chat Read",
+    readOnlyHint: false,
+    destructiveHint: false, // moves your own read position forward; deletes nothing
+    idempotentHint: true, // the position only moves forward, a repeat moves nothing and writes nothing
+    openWorldHint: false, // other members see a Read tick only if you share read receipts
+  },
+  chat_set_archived: {
+    title: "Archive or Unarchive a Chat",
+    readOnlyHint: false,
+    destructiveHint: false, // files your own seat away (never deletes); unarchive reverses it; nobody else is told
+    idempotentHint: true, // an explicit true/false sets exactly that state
+    openWorldHint: false, // your own seat only
+  },
+  chat_set_muted: {
+    title: "Mute or Unmute a Chat",
+    readOnlyHint: false,
+    destructiveHint: false, // silences push for your own seat; messages and unread counts are unchanged; unmute reverses it
+    idempotentHint: true, // an explicit true/false sets exactly that state
+    openWorldHint: false, // your own seat only
+  },
   room_set_state_folder: {
     title: "Set a Chat's State Folder",
     readOnlyHint: false,
