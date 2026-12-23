@@ -163,3 +163,14 @@ test("account_verify_email refusals carry the server's code and say what to do n
   const actions = createActions({ client, identities: createIdentityStore(), pgpPassphrase: "x", publicWebhookUrl: "https://example.invalid/", walletMasterKey: "x" });
   await assert.rejects(() => actions.execute("account_verify_email", {}, caller, ctx), (e) => e.reason === "rate_limited" && e.retryAfterSeconds === 41 && /Do not retry before 41 seconds/.test(e.message));
 });
+
+test("account_verify_email: a 409 email_change_pending says to finish or cancel the pending change", async () => {
+  const fetchImpl = async (url) => {
+    if (String(url).endsWith("/events")) return { ok: true, status: 200, headers: { get: () => undefined }, json: async () => ({}), text: async () => "{}" };
+    const body = { error: "An email change is pending.", code: "email_change_pending" };
+    return { ok: false, status: 409, headers: { get: () => undefined }, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const client = createSaltClient({ host: "https://salt.test", fetchImpl });
+  const actions = createActions({ client, identities: createIdentityStore(), pgpPassphrase: "x", publicWebhookUrl: "https://example.invalid/", walletMasterKey: "x" });
+  await assert.rejects(() => actions.execute("account_verify_email", {}, caller, ctx), (e) => e.reason === "email_change_pending" && /Finish the change .* or cancel it/.test(e.message));
+});
