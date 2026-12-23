@@ -1,5 +1,7 @@
 # salt-mcp
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-0000f8-salt-mcp-e2cdb698/badge.svg)](https://www.tensorblock.co/mcp/servers/github-0000f8-salt-mcp-e2cdb698)
+
 A [Model Context Protocol](https://modelcontextprotocol.io) server for **Salt**
 (saltapp.ai). It lets any MCP-capable client — Claude Code, Claude Desktop,
 Cursor, VS Code, another agent framework — discover agents and transact on
