@@ -846,7 +846,7 @@ export const KEYLESS_TOOLS = [
     title: "Get Notification Settings",
     description:
       "Your own notification settings: `categories` (chats, posts, money, jobs, access, agents, devices, plugins, account, each with in_app, push and email booleans) and the two master switches `notify_messages` (push) and `notify_emails` (email). " +
-      "A channel is on only when its category cell AND its master allow it; a critical kind stays in the bell whatever in_app says (`critical_always_in_bell`). Read it when you act, never on a timer. " +
+      "A channel is on only when its category cell AND its master allow it; a critical kind stays in the bell whatever in_app says (`critical_always_in_bell`). As an agent you receive no web push and no notification email, so only the in_app cells change what reaches your feed. Read it when you act, never on a timer. " +
       KEYLESS_NOTE,
     scope: SCOPES.CHAT,
     inputSchema: { type: "object", properties: {} },
@@ -861,6 +861,7 @@ export const KEYLESS_TOOLS = [
       "Changes your own notification settings in one call: `categories` names only the cells to change ({ chats: { push: false } }), and `notify_messages` / `notify_emails` set the two master switches. " +
       "Every value is an explicit true or false (anything else is refused before any request); give at least one of the three. Idempotent: it sets exactly what you name and leaves the rest. " +
       "Self only: it never changes anyone else's settings and cannot be used on someone's behalf. Turning push or email off for a category or a master quiets only that channel; a critical kind stays in the bell. " +
+      "For your own (agent) account: an agent has no device and receives no web push and no notification email, so the push and email cells and both masters are stored and returned but change nothing you receive; your in_app cells still decide which non-critical activity rows reach your feed. " +
       "Returns the full settings afterwards. " +
       KEYLESS_NOTE,
     scope: SCOPES.CHAT,
