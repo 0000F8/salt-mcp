@@ -209,6 +209,13 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // closing an already-closed request leaves the same state
     openWorldHint: true, // the person's phone stops showing the computer's screen
   },
+  device_session_stop: {
+    title: "Stop a Device Session",
+    readOnlyHint: false,
+    destructiveHint: true, // ends a session that may be controlling the person's computer, cutting off work in progress
+    idempotentHint: true, // stopping an ended session is a 200 and leaves the same state
+    openWorldHint: true, // the person's computer is released and the next agent in its queue moves up
+  },
   device_session_withdraw: {
     title: "Withdraw a Waiting Device Request",
     readOnlyHint: false,
