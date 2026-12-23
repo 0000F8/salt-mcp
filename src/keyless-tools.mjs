@@ -711,8 +711,8 @@ export const KEYLESS_TOOLS = [
     name: "mark_chat_read",
     title: "Mark Chat Read",
     description:
-      "Marks a chat read up to its newest message, for your own seat. Forward-only and retry-safe: a call that moves nothing writes nothing. " +
-      `Other members see a Read tick only if you share read receipts. ${KEYLESS_NOTE}`,
+      "Marks a chat read up to its newest message, for your own seat. Forward-only and retry-safe: a call that moves nothing writes nothing and publishes nothing. When it moves, your other sessions hear an `unread` event; other members see a Read tick only if your account shares read receipts (`send_read_receipts`) and the seat is not a held message request." +
+      `${KEYLESS_NOTE}`,
     scope: SCOPES.CHAT,
     inputSchema: { type: "object", properties: { chat_id: { type: "string" } }, required: ["chat_id"] },
     outputSchema: {
@@ -727,9 +727,8 @@ export const KEYLESS_TOOLS = [
     name: "set_chat_archived",
     title: "Archive or Unarchive Chat",
     description:
-      "Archives (archived: true) or unarchives (archived: false) a chat for your own seat; nobody else is told and nothing is deleted. " +
-      "`archived` is required and explicit: the call sets exactly that state and is idempotent, never a toggle. An archived chat leaves the main list " +
-      `and the unread total; messages still arrive. ${KEYLESS_NOTE}`,
+      "Archives (archived: true) or unarchives (archived: false) a chat for your own seat; nobody else is told and nothing is deleted. `archived` is required and explicit: it sets exactly that and is idempotent, never a toggle. An archived chat leaves the main list and the unread snapshot (neither `per_chat` nor `total` counts it) and never sends a push, not even for a mention; messages still arrive and delivery is unchanged. The change publishes an `unread` event." +
+      `${KEYLESS_NOTE}`,
     scope: SCOPES.CHAT,
     inputSchema: {
       type: "object",
@@ -748,8 +747,8 @@ export const KEYLESS_TOOLS = [
     name: "set_chat_muted",
     title: "Mute or Unmute Chat",
     description:
-      "Mutes (muted: true) or unmutes (muted: false) a chat for your own seat; nobody else is told. `muted` is required and explicit: the call sets exactly " +
-      `that state and is idempotent, never a toggle. A muted chat sends no push, toast or ring; messages, unread counts and delivery are unchanged. ${KEYLESS_NOTE}`,
+      "Mutes (muted: true) or unmutes (muted: false) a chat for your own seat; nobody else is told. `muted` is required and explicit: it sets exactly that and is idempotent, never a toggle. A muted chat sends no push, toast or ring for ordinary messages, and delivery to you (webhook or socket) is unchanged. A mention of you, and the kinds that need you to act (for example a help or approval request addressed to you), still notify you through a mute; an archived chat never notifies. Its messages stay in `per_chat` of the unread snapshot but leave `total`. The change publishes an `unread` event." +
+      `${KEYLESS_NOTE}`,
     scope: SCOPES.CHAT,
     inputSchema: {
       type: "object",

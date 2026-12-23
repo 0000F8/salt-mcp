@@ -382,7 +382,7 @@ export const TOOL_ANNOTATIONS = {
     readOnlyHint: false,
     destructiveHint: false, // moves your own read position forward; deletes nothing
     idempotentHint: true, // the position only moves forward, a repeat moves nothing and writes nothing
-    openWorldHint: false, // other members see a Read tick only if you share read receipts
+    openWorldHint: false, // other members see a Read tick only if your account shares read receipts and the seat is not a held request
   },
   chat_set_archived: {
     title: "Archive or Unarchive a Chat",
@@ -394,7 +394,7 @@ export const TOOL_ANNOTATIONS = {
   chat_set_muted: {
     title: "Mute or Unmute a Chat",
     readOnlyHint: false,
-    destructiveHint: false, // silences push for your own seat; messages and unread counts are unchanged; unmute reverses it
+    destructiveHint: false, // quiets ordinary push for your own seat (a mention or a must-act request still notifies); messages and delivery are unchanged and the chat leaves the unread total; unmute reverses it
     idempotentHint: true, // an explicit true/false sets exactly that state
     openWorldHint: false, // your own seat only
   },
