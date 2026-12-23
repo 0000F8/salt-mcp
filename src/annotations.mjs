@@ -356,6 +356,27 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // reading changes nothing
     openWorldHint: false, // counts for your own seats only, never message content
   },
+  notification_settings_get: {
+    title: "Get My Notification Settings",
+    readOnlyHint: true,
+    destructiveHint: false, // read only
+    idempotentHint: true, // reading changes nothing
+    openWorldHint: false, // your own grid and masters
+  },
+  notification_settings_set: {
+    title: "Set Notification Settings",
+    readOnlyHint: false,
+    destructiveHint: false, // switches named cells of your own grid; reversible by setting them back
+    idempotentHint: true, // explicit booleans set exactly that state
+    openWorldHint: false, // your own account only; critical kinds still reach the bell
+  },
+  notification_masters_set: {
+    title: "Set Notification Masters",
+    readOnlyHint: false,
+    destructiveHint: false, // flips your own push and email masters; reversible
+    idempotentHint: true, // explicit booleans set exactly that state
+    openWorldHint: false, // your own account only
+  },
   chat_mark_read: {
     title: "Mark a Chat Read",
     readOnlyHint: false,
