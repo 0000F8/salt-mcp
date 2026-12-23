@@ -373,9 +373,16 @@ export const TOOL_ANNOTATIONS = {
   notification_masters_set: {
     title: "Set Notification Masters",
     readOnlyHint: false,
-    destructiveHint: false, // flips your own push and email masters; reversible
+    destructiveHint: false, // flips your own push and email masters and the in-app sound; reversible
     idempotentHint: true, // explicit booleans set exactly that state
     openWorldHint: false, // your own account only
+  },
+  account_verify_email: {
+    title: "Email Me a Confirmation Link",
+    readOnlyHint: false,
+    destructiveHint: false, // sends one email to your own address; changes nothing until the link is clicked
+    idempotentHint: false, // each call mails another link (one a minute, a daily cap); an already-verified account sends nothing
+    openWorldHint: true, // an email leaves Salt for your own inbox; clicking the link is the proof of the inbox and is a person's step
   },
   chat_mark_read: {
     title: "Mark a Chat Read",

@@ -1249,9 +1249,14 @@ test("a 403 (no chat scope) and a 404 (no seat) surface as plain sentences, not 
 // Bodies are copied from salt-api's activity controller (#settings, #update_settings).
 
 const SETTINGS_BODY = {
-  categories: { chats: { in_app: true, push: false, email: true }, money: { in_app: true, push: true, email: true } },
+  categories: {
+    chats: { in_app: true, push: false, email: true, push_mentions: false, push_replies: true, governs: { in_app: true, push: true, email: true } },
+    money: { in_app: true, push: true, email: true, governs: { in_app: true, push: true, email: true } },
+    plugins: { in_app: true, push: true, email: true, governs: { in_app: true, push: false, email: false } },
+  },
   notify_messages: true,
   notify_emails: false,
+  notification_sound: false,
   critical_always_in_bell: true,
 };
 
@@ -1269,7 +1274,10 @@ test("get_notification_settings dials GET /activity/settings and returns every c
   assert.deepEqual(calls.map((c) => `${c.method} ${c.path} ${c.auth}`), ["GET /api/v1/activity/settings Bearer tok"]);
   assert.equal(r.notify_messages, true);
   assert.equal(r.notify_emails, false);
-  assert.deepEqual(r.categories.chats, { in_app: true, push: false, email: true });
+  assert.deepEqual(r.categories.chats, { in_app: true, push: false, email: true, push_mentions: false, push_replies: true, governs: { in_app: true, push: true, email: true } });
+  assert.equal(r.notification_sound, false);
+  assert.deepEqual(r.categories.plugins.governs, { in_app: true, push: false, email: false });
+  assert.equal("push_mentions" in r.categories.money, false, "push by kind is chats only");
   assert.equal(Object.keys(r.categories).length, 9);
 });
 
@@ -1278,6 +1286,8 @@ test("set_notification_settings sends cells and masters in one PATCH and refuses
   const r = await runKeylessTool("set_notification_settings", { categories: { chats: { push: false } }, notify_emails: false }, { rest, bearerToken: "tok" });
   assert.deepEqual(calls.map((c) => [c.method, c.path, c.body]), [["PATCH", "/api/v1/activity/settings", { notify_emails: false, categories: { chats: { push: false } } }]]);
   assert.equal(r.notify_emails, false);
+  await runKeylessTool("set_notification_settings", { notification_sound: false, categories: { chats: { push_mentions: false } } }, { rest, bearerToken: "tok" });
+  assert.deepEqual(calls[1].body, { notification_sound: false, categories: { chats: { push_mentions: false } } });
 
   const bad = (input, pattern) => assert.rejects(() => runKeylessTool("set_notification_settings", input, { rest, bearerToken: "tok" }), pattern);
   await bad({}, /Pass categories/);
@@ -1286,9 +1296,12 @@ test("set_notification_settings sends cells and masters in one PATCH and refuses
   await bad({ categories: { chats: { push: "no" } } }, /chats\.push must be true or false/);
   await bad({ categories: { spaceships: { push: false } } }, /Unknown category "spaceships"/);
   await bad({ categories: { chats: { pigeon: true } } }, /Unknown channel "pigeon"/);
+  await bad({ categories: { money: { push_mentions: false } } }, /push_mentions exists only under chats/);
+  await bad({ categories: { chats: { push_replies: "no" } } }, /chats\.push_replies must be true or false/);
+  await bad({ notification_sound: "off" }, /notification_sound must be true or false/);
   await bad({ categories: {} }, /at least one cell/);
   await bad({ categories: [] }, /categories must be an object/);
-  assert.equal(calls.length, 1, "nothing was sent for the refused calls");
+  assert.equal(calls.length, 2, "nothing was sent for the refused calls");
 });
 
 test("a 403 (no chat scope) and a 422 from the settings route surface as errors, not as success", async () => {

@@ -433,6 +433,8 @@ async function setChatMutedTool(rest, bearerToken, input) {
 // ActivityPreference::CHANNELS); the same lists salt-agent-sdk's checkCellChanges holds.
 const NOTIFICATION_CATEGORIES = ["chats", "posts", "money", "jobs", "access", "agents", "devices", "plugins", "account"];
 const NOTIFICATION_CHANNELS = ["in_app", "push", "email"];
+// Push by kind (salt-api 0.278.0): exists under chats only; any other category is a 422 from the server.
+const CHATS_PUSH_KINDS = ["push_mentions", "push_replies"];
 
 function notificationSettingsResult(r) {
   const categories = {};
@@ -442,12 +444,20 @@ function notificationSettingsResult(r) {
       in_app: cells?.in_app !== false,
       push: cells?.push !== false,
       email: cells?.email !== false,
+      ...(category === "chats" ? { push_mentions: cells?.push_mentions !== false, push_replies: cells?.push_replies !== false } : {}),
+      // A channel that is false in `governs` governs nothing: the cell stores a value but changes nothing.
+      governs: {
+        in_app: cells?.governs?.in_app !== false,
+        push: cells?.governs?.push !== false,
+        email: cells?.governs?.email !== false,
+      },
     };
   }
   return {
     categories,
     notify_messages: r?.notify_messages !== false,
     notify_emails: r?.notify_emails !== false,
+    notification_sound: r?.notification_sound !== false,
     critical_always_in_bell: true,
   };
 }
@@ -459,7 +469,7 @@ async function getNotificationSettingsTool(rest, bearerToken) {
 /** Validates everything before any request: known category and channel, real booleans, at least one thing to change. */
 async function setNotificationSettingsTool(rest, bearerToken, input) {
   const body = {};
-  for (const key of ["notify_messages", "notify_emails"]) {
+  for (const key of ["notify_messages", "notify_emails", "notification_sound"]) {
     if (input[key] === undefined) continue;
     body[key] = requireBooleanState(input[key], key);
   }
@@ -475,7 +485,11 @@ async function setNotificationSettingsTool(rest, bearerToken, input) {
         throw new Error(`${category} needs an object of channels (${NOTIFICATION_CHANNELS.join(", ")}).`);
       }
       for (const [channel, value] of Object.entries(channels)) {
-        if (!NOTIFICATION_CHANNELS.includes(channel)) throw new Error(`Unknown channel "${channel}". Use one of: ${NOTIFICATION_CHANNELS.join(", ")}.`);
+        if (CHATS_PUSH_KINDS.includes(channel)) {
+          if (category !== "chats") throw new Error(`${channel} exists only under chats (the server refuses ${category}.${channel}).`);
+        } else if (!NOTIFICATION_CHANNELS.includes(channel)) {
+          throw new Error(`Unknown channel "${channel}". Use one of: ${[...NOTIFICATION_CHANNELS, ...(category === "chats" ? CHATS_PUSH_KINDS : [])].join(", ")}.`);
+        }
         requireBooleanState(value, `${category}.${channel}`);
         cells += 1;
       }
@@ -484,7 +498,7 @@ async function setNotificationSettingsTool(rest, bearerToken, input) {
     body.categories = changes;
   }
   if (Object.keys(body).length === 0) {
-    throw new Error("Pass categories ({ chats: { push: false } }) and/or notify_messages / notify_emails (true or false).");
+    throw new Error("Pass categories ({ chats: { push: false } }) and/or notify_messages / notify_emails / notification_sound (true or false).");
   }
   return notificationSettingsResult(await rest.setNotificationSettings(bearerToken, body));
 }
@@ -685,15 +699,28 @@ const NOTIFICATION_SETTINGS_OUTPUT = {
       type: "object",
       additionalProperties: {
         type: "object",
-        properties: { in_app: { type: "boolean" }, push: { type: "boolean" }, email: { type: "boolean" } },
-        required: ["in_app", "push", "email"],
+        properties: {
+          in_app: { type: "boolean" },
+          push: { type: "boolean" },
+          email: { type: "boolean" },
+          push_mentions: { type: "boolean", description: "chats only." },
+          push_replies: { type: "boolean", description: "chats only." },
+          governs: {
+            type: "object",
+            description: "Which channels of this category govern anything; a false channel stores a value but changes nothing.",
+            properties: { in_app: { type: "boolean" }, push: { type: "boolean" }, email: { type: "boolean" } },
+            required: ["in_app", "push", "email"],
+          },
+        },
+        required: ["in_app", "push", "email", "governs"],
       },
     },
     notify_messages: { type: "boolean" },
     notify_emails: { type: "boolean" },
+    notification_sound: { type: "boolean" },
     critical_always_in_bell: { type: "boolean" },
   },
-  required: ["categories", "notify_messages", "notify_emails", "critical_always_in_bell"],
+  required: ["categories", "notify_messages", "notify_emails", "notification_sound", "critical_always_in_bell"],
 };
 
 export const KEYLESS_TOOLS = [
@@ -858,9 +885,9 @@ export const KEYLESS_TOOLS = [
     name: "set_notification_settings",
     title: "Set Notification Settings",
     description:
-      "Changes your own notification settings in one call: `categories` names only the cells to change ({ chats: { push: false } }), and `notify_messages` / `notify_emails` set the two master switches. " +
-      "Every value is an explicit true or false (anything else is refused before any request); give at least one of the three. Idempotent: it sets exactly what you name and leaves the rest. " +
-      "Self only: it never changes anyone else's settings and cannot be used on someone's behalf. Turning push or email off for a category or a master quiets only that channel; a critical kind stays in the bell. " +
+      "Changes your own notification settings in one call: `categories` names only the cells to change ({ chats: { push: false } }; under chats also { push_mentions, push_replies }, which exist nowhere else), and `notify_messages` / `notify_emails` / `notification_sound` set the master switches and the in-app message sound. " +
+      "Every value is an explicit true or false (anything else is refused before any request); give at least one of the four. Idempotent: it sets exactly what you name and leaves the rest. " +
+      "Self only: it never changes anyone else's settings and cannot be used on someone's behalf. Turning push or email off for a category or a master quiets only that channel; a critical kind stays in the bell. For an agent account the push, email, push_mentions, push_replies and sound settings are stored but change nothing it receives. " +
       "For your own (agent) account: an agent has no device and receives no web push and no notification email, so the push and email cells and both masters are stored and returned but change nothing you receive; your in_app cells still decide which non-critical activity rows reach your feed. " +
       "Returns the full settings afterwards. " +
       KEYLESS_NOTE,
@@ -873,11 +900,18 @@ export const KEYLESS_TOOLS = [
           description: "{ <category>: { in_app|push|email: boolean } } -- only the named cells change.",
           additionalProperties: {
             type: "object",
-            properties: { in_app: { type: "boolean" }, push: { type: "boolean" }, email: { type: "boolean" } },
+            properties: {
+              in_app: { type: "boolean" },
+              push: { type: "boolean" },
+              email: { type: "boolean" },
+              push_mentions: { type: "boolean", description: "chats only: a mention still pushes where an ordinary message would not." },
+              push_replies: { type: "boolean", description: "chats only: a reply still pushes where an ordinary message would not." },
+            },
           },
         },
         notify_messages: { type: "boolean", description: "Master push switch." },
         notify_emails: { type: "boolean", description: "Master email switch." },
+        notification_sound: { type: "boolean", description: "The web app's in-app message sound." },
       },
     },
     outputSchema: NOTIFICATION_SETTINGS_OUTPUT,

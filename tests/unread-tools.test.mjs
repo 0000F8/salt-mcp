@@ -102,13 +102,13 @@ test("notification_masters_set posts only the masters named, as real booleans", 
   };
   const client = createSaltClient({ host: "https://salt.test", fetchImpl });
   const actions = createActions({ client, identities: createIdentityStore(), pgpPassphrase: "x", publicWebhookUrl: "https://example.invalid/", walletMasterKey: "x" });
-  assert.deepEqual(await actions.execute("notification_masters_set", { notify_messages: false }, caller, ctx), { notify_messages: false, notify_emails: true });
+  assert.deepEqual(await actions.execute("notification_masters_set", { notify_messages: false }, caller, ctx), { notify_messages: false, notify_emails: true, notification_sound: true });
   const wire = calls.filter((c) => c.url !== "/api/v1/events");
   assert.equal(wire.length, 1);
   assert.equal(wire[0].method, "POST");
   assert.equal(wire[0].url, "/api/v1/account");
   assert.deepEqual(wire[0].body, { notify_messages: false });
-  await assert.rejects(() => actions.execute("notification_masters_set", {}, caller, ctx), /notifyMessages and\/or notifyEmails/);
+  await assert.rejects(() => actions.execute("notification_masters_set", {}, caller, ctx), /notifyMessages, notifyEmails and\/or notificationSound/);
   await assert.rejects(() => actions.execute("notification_masters_set", { notify_emails: "off" }, caller, ctx), /notifyEmails must be true or false/);
 });
 
@@ -118,4 +118,37 @@ test("the notification settings tools are annotated, the read one read-only and 
     assert.equal(TOOL_ANNOTATIONS[n].readOnlyHint, false, n);
     assert.equal(TOOL_ANNOTATIONS[n].idempotentHint, true, n);
   }
+});
+
+test("notification_masters_set sends notification_sound; push_mentions/push_replies go under chats only (SDK 0.46.0)", async () => {
+  const calls = [];
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url: String(url).replace("https://salt.test", ""), method: opts?.method, body: opts?.body ? JSON.parse(opts.body) : undefined });
+    const body = { id: "a1", notify_messages: true, notify_emails: true, notification_sound: false };
+    return { ok: true, status: 200, headers: { get: () => undefined }, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  const client = createSaltClient({ host: "https://salt.test", fetchImpl });
+  const actions = createActions({ client, identities: createIdentityStore(), pgpPassphrase: "x", publicWebhookUrl: "https://example.invalid/", walletMasterKey: "x" });
+  assert.deepEqual(await actions.execute("notification_masters_set", { notification_sound: false }, caller, ctx), { notify_messages: true, notify_emails: true, notification_sound: false });
+  await actions.execute("notification_settings_set", { categories: { chats: { push_mentions: false, push_replies: true } } }, caller, ctx);
+  const wire = calls.filter((c) => c.url !== "/api/v1/events");
+  assert.deepEqual(wire[0].body, { notification_sound: false });
+  assert.deepEqual(wire[1].body, { categories: { chats: { push_mentions: false, push_replies: true } } });
+  await assert.rejects(() => actions.execute("notification_settings_set", { categories: { money: { push_mentions: false } } }, caller, ctx), /exists only under chats/);
+  assert.equal(calls.filter((c) => c.url !== "/api/v1/events").length, 2, "the refused call sent nothing");
+});
+
+test("account_verify_email POSTs /account/verify_email, is annotated, and its text says an agent cannot click the link", async () => {
+  const calls = [];
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url: String(url).replace("https://salt.test", ""), method: opts?.method });
+    return { ok: true, status: 200, headers: { get: () => undefined }, json: async () => ({ sent: true }), text: async () => '{"sent":true}' };
+  };
+  const client = createSaltClient({ host: "https://salt.test", fetchImpl });
+  const actions = createActions({ client, identities: createIdentityStore(), pgpPassphrase: "x", publicWebhookUrl: "https://example.invalid/", walletMasterKey: "x" });
+  assert.deepEqual(await actions.execute("account_verify_email", {}, caller, ctx), { sent: true });
+  assert.deepEqual(calls.filter((c) => c.url !== "/api/v1/events"), [{ url: "/api/v1/account/verify_email", method: "POST" }]);
+  assert.match(actions.definitions.find((d) => d.name === "account_verify_email").description, /cannot do that step unless you can read that inbox/);
+  assert.equal(TOOL_ANNOTATIONS.account_verify_email.readOnlyHint, false);
+  assert.equal(TOOL_ANNOTATIONS.account_verify_email.destructiveHint, false);
 });
