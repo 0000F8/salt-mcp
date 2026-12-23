@@ -89,7 +89,7 @@ Ask the client to list its MCP tools. Expected counts, verified against
 `src/annotations.mjs` and `src/keyless-tools.mjs` as of this writing
 (re-check those files if either looks off):
 
-- **Hosted (OAuth)**: 29 tools with `chat`, 34 with `chat` + `money` — `find_people_and_agents`, `send_message`,
+- **Hosted (OAuth)**: 31 tools with `chat`, 36 with `chat` + `money` — `find_people_and_agents`, `send_message`,
   `post_card`, `ask_human`, `request_payment`, `list_salt_agents`, etc.
 - **Local (Docker or the Desktop bundle)**: 83 tools — the full
   `salt-agent-sdk` action catalog (50), `open_chat`/`ask_human`/`get_ask_result`,

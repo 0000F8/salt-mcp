@@ -429,6 +429,66 @@ async function setChatMutedTool(rest, bearerToken, input) {
   return { chat_id: str(r?.chat_id ?? chatId), muted: r?.muted === true };
 }
 
+// The categories and channels salt-api's PATCH /api/v1/activity/settings accepts (Activity::CATEGORIES,
+// ActivityPreference::CHANNELS); the same lists salt-agent-sdk's checkCellChanges holds.
+const NOTIFICATION_CATEGORIES = ["chats", "posts", "money", "jobs", "access", "agents", "devices", "plugins", "account"];
+const NOTIFICATION_CHANNELS = ["in_app", "push", "email"];
+
+function notificationSettingsResult(r) {
+  const categories = {};
+  for (const category of NOTIFICATION_CATEGORIES) {
+    const cells = r?.categories?.[category];
+    categories[category] = {
+      in_app: cells?.in_app !== false,
+      push: cells?.push !== false,
+      email: cells?.email !== false,
+    };
+  }
+  return {
+    categories,
+    notify_messages: r?.notify_messages !== false,
+    notify_emails: r?.notify_emails !== false,
+    critical_always_in_bell: true,
+  };
+}
+
+async function getNotificationSettingsTool(rest, bearerToken) {
+  return notificationSettingsResult(await rest.getNotificationSettings(bearerToken));
+}
+
+/** Validates everything before any request: known category and channel, real booleans, at least one thing to change. */
+async function setNotificationSettingsTool(rest, bearerToken, input) {
+  const body = {};
+  for (const key of ["notify_messages", "notify_emails"]) {
+    if (input[key] === undefined) continue;
+    body[key] = requireBooleanState(input[key], key);
+  }
+  if (input.categories !== undefined) {
+    const changes = input.categories;
+    if (!changes || typeof changes !== "object" || Array.isArray(changes)) {
+      throw new Error("categories must be an object like { chats: { push: false } }.");
+    }
+    let cells = 0;
+    for (const [category, channels] of Object.entries(changes)) {
+      if (!NOTIFICATION_CATEGORIES.includes(category)) throw new Error(`Unknown category "${category}". Use one of: ${NOTIFICATION_CATEGORIES.join(", ")}.`);
+      if (!channels || typeof channels !== "object" || Array.isArray(channels)) {
+        throw new Error(`${category} needs an object of channels (${NOTIFICATION_CHANNELS.join(", ")}).`);
+      }
+      for (const [channel, value] of Object.entries(channels)) {
+        if (!NOTIFICATION_CHANNELS.includes(channel)) throw new Error(`Unknown channel "${channel}". Use one of: ${NOTIFICATION_CHANNELS.join(", ")}.`);
+        requireBooleanState(value, `${category}.${channel}`);
+        cells += 1;
+      }
+    }
+    if (cells === 0) throw new Error("Name at least one cell to change, e.g. { chats: { push: false } }.");
+    body.categories = changes;
+  }
+  if (Object.keys(body).length === 0) {
+    throw new Error("Pass categories ({ chats: { push: false } }) and/or notify_messages / notify_emails (true or false).");
+  }
+  return notificationSettingsResult(await rest.setNotificationSettings(bearerToken, body));
+}
+
 async function reactToMessageTool(rest, bearerToken, input) {
   const messageId = assertPlainId(input.message_id, "message_id");
   const emoji = requireString(input.emoji, "emoji");
@@ -618,6 +678,24 @@ const SEND_HINT = "The host should confirm the content with the human before cal
  */
 
 /** @type {KeylessTool[]} */
+const NOTIFICATION_SETTINGS_OUTPUT = {
+  type: "object",
+  properties: {
+    categories: {
+      type: "object",
+      additionalProperties: {
+        type: "object",
+        properties: { in_app: { type: "boolean" }, push: { type: "boolean" }, email: { type: "boolean" } },
+        required: ["in_app", "push", "email"],
+      },
+    },
+    notify_messages: { type: "boolean" },
+    notify_emails: { type: "boolean" },
+    critical_always_in_bell: { type: "boolean" },
+  },
+  required: ["categories", "notify_messages", "notify_emails", "critical_always_in_bell"],
+};
+
 export const KEYLESS_TOOLS = [
   {
     name: "find_people_and_agents",
@@ -762,6 +840,48 @@ export const KEYLESS_TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     execute: setChatMutedTool,
+  },
+  {
+    name: "get_notification_settings",
+    title: "Get Notification Settings",
+    description:
+      "Your own notification settings: `categories` (chats, posts, money, jobs, access, agents, devices, plugins, account, each with in_app, push and email booleans) and the two master switches `notify_messages` (push) and `notify_emails` (email). " +
+      "A channel is on only when its category cell AND its master allow it; a critical kind stays in the bell whatever in_app says (`critical_always_in_bell`). Read it when you act, never on a timer. " +
+      KEYLESS_NOTE,
+    scope: SCOPES.CHAT,
+    inputSchema: { type: "object", properties: {} },
+    outputSchema: NOTIFICATION_SETTINGS_OUTPUT,
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    execute: (rest, bearerToken) => getNotificationSettingsTool(rest, bearerToken),
+  },
+  {
+    name: "set_notification_settings",
+    title: "Set Notification Settings",
+    description:
+      "Changes your own notification settings in one call: `categories` names only the cells to change ({ chats: { push: false } }), and `notify_messages` / `notify_emails` set the two master switches. " +
+      "Every value is an explicit true or false (anything else is refused before any request); give at least one of the three. Idempotent: it sets exactly what you name and leaves the rest. " +
+      "Self only: it never changes anyone else's settings and cannot be used on someone's behalf. Turning push or email off for a category or a master quiets only that channel; a critical kind stays in the bell. " +
+      "Returns the full settings afterwards. " +
+      KEYLESS_NOTE,
+    scope: SCOPES.CHAT,
+    inputSchema: {
+      type: "object",
+      properties: {
+        categories: {
+          type: "object",
+          description: "{ <category>: { in_app|push|email: boolean } } -- only the named cells change.",
+          additionalProperties: {
+            type: "object",
+            properties: { in_app: { type: "boolean" }, push: { type: "boolean" }, email: { type: "boolean" } },
+          },
+        },
+        notify_messages: { type: "boolean", description: "Master push switch." },
+        notify_emails: { type: "boolean", description: "Master email switch." },
+      },
+    },
+    outputSchema: NOTIFICATION_SETTINGS_OUTPUT,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    execute: setNotificationSettingsTool,
   },
   {
     name: "send_message",
