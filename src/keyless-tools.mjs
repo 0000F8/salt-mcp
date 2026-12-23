@@ -393,6 +393,42 @@ async function updateCardTool(rest, bearerToken, input) {
   return { updated: true, card_id: cardId, blocks };
 }
 
+// Unread, read, archive, mute (salt-api round 2): this agent's OWN seat only, no message content. The state
+// must be a real boolean: salt-api toggles when the key is absent, and a toggle is how a chat gets muted by accident.
+function requireBooleanState(value, field) {
+  if (typeof value !== "boolean") throw new Error(`${field} must be true or false -- pass the state you intend; this tool never toggles.`);
+  return value;
+}
+
+async function getUnreadTool(rest, bearerToken) {
+  const r = await rest.getUnread(bearerToken);
+  return {
+    per_chat: r?.per_chat && typeof r.per_chat === "object" ? r.per_chat : {},
+    total: Number(r?.total ?? 0),
+    muted_chat_ids: Array.isArray(r?.muted_chat_ids) ? r.muted_chat_ids.map(String) : [],
+  };
+}
+
+async function markChatReadTool(rest, bearerToken, input) {
+  const chatId = assertPlainId(input.chat_id, "chat_id");
+  const r = await rest.markChatRead(bearerToken, chatId);
+  return { chat_id: str(r?.chat_id ?? chatId), last_read_message_id: str(r?.last_read_message_id ?? null) };
+}
+
+async function setChatArchivedTool(rest, bearerToken, input) {
+  const chatId = assertPlainId(input.chat_id, "chat_id");
+  const archived = requireBooleanState(input.archived, "archived");
+  const r = await rest.setChatArchived(bearerToken, chatId, archived);
+  return { chat_id: str(r?.chat_id ?? chatId), archived_at: r?.archived_at ?? null };
+}
+
+async function setChatMutedTool(rest, bearerToken, input) {
+  const chatId = assertPlainId(input.chat_id, "chat_id");
+  const muted = requireBooleanState(input.muted, "muted");
+  const r = await rest.setChatMuted(bearerToken, chatId, muted);
+  return { chat_id: str(r?.chat_id ?? chatId), muted: r?.muted === true };
+}
+
 async function reactToMessageTool(rest, bearerToken, input) {
   const messageId = assertPlainId(input.message_id, "message_id");
   const emoji = requireString(input.emoji, "emoji");
@@ -649,6 +685,84 @@ export const KEYLESS_TOOLS = [
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     execute: (rest, bearerToken) => listChats(rest, bearerToken),
+  },
+  {
+    name: "get_unread",
+    title: "Get Unread Counts",
+    description:
+      "Your own unread numbers under Salt's one unread rule: per_chat (chats with unread messages, muted included, archived chats and held requests left out), " +
+      "total (muted chats left out, the tab or app-icon number) and muted_chat_ids. Counts only, never message content. Read when you act; do not poll it on a timer. " +
+      KEYLESS_NOTE,
+    scope: SCOPES.CHAT,
+    inputSchema: { type: "object", properties: {} },
+    outputSchema: {
+      type: "object",
+      properties: {
+        per_chat: { type: "object", additionalProperties: { type: "integer" } },
+        total: { type: "integer" },
+        muted_chat_ids: { type: "array", items: { type: "string" } },
+      },
+      required: ["per_chat", "total", "muted_chat_ids"],
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    execute: (rest, bearerToken) => getUnreadTool(rest, bearerToken),
+  },
+  {
+    name: "mark_chat_read",
+    title: "Mark Chat Read",
+    description:
+      "Marks a chat read up to its newest message, for your own seat. Forward-only and retry-safe: a call that moves nothing writes nothing. " +
+      `Other members see a Read tick only if you share read receipts. ${KEYLESS_NOTE}`,
+    scope: SCOPES.CHAT,
+    inputSchema: { type: "object", properties: { chat_id: { type: "string" } }, required: ["chat_id"] },
+    outputSchema: {
+      type: "object",
+      properties: { chat_id: { type: "string" }, last_read_message_id: { type: ["string", "null"] } },
+      required: ["chat_id"],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    execute: markChatReadTool,
+  },
+  {
+    name: "set_chat_archived",
+    title: "Archive or Unarchive Chat",
+    description:
+      "Archives (archived: true) or unarchives (archived: false) a chat for your own seat; nobody else is told and nothing is deleted. " +
+      "`archived` is required and explicit: the call sets exactly that state and is idempotent, never a toggle. An archived chat leaves the main list " +
+      `and the unread total; messages still arrive. ${KEYLESS_NOTE}`,
+    scope: SCOPES.CHAT,
+    inputSchema: {
+      type: "object",
+      properties: { chat_id: { type: "string" }, archived: { type: "boolean", description: "true to archive, false to unarchive." } },
+      required: ["chat_id", "archived"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: { chat_id: { type: "string" }, archived_at: { type: ["string", "null"] } },
+      required: ["chat_id", "archived_at"],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    execute: setChatArchivedTool,
+  },
+  {
+    name: "set_chat_muted",
+    title: "Mute or Unmute Chat",
+    description:
+      "Mutes (muted: true) or unmutes (muted: false) a chat for your own seat; nobody else is told. `muted` is required and explicit: the call sets exactly " +
+      `that state and is idempotent, never a toggle. A muted chat sends no push, toast or ring; messages, unread counts and delivery are unchanged. ${KEYLESS_NOTE}`,
+    scope: SCOPES.CHAT,
+    inputSchema: {
+      type: "object",
+      properties: { chat_id: { type: "string" }, muted: { type: "boolean", description: "true to mute, false to unmute." } },
+      required: ["chat_id", "muted"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: { chat_id: { type: "string" }, muted: { type: "boolean" } },
+      required: ["chat_id", "muted"],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    execute: setChatMutedTool,
   },
   {
     name: "send_message",
