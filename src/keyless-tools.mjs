@@ -27,6 +27,7 @@ import { SaltBearerApiError } from "./salt-bearer-client.mjs";
 import { CARD_UI_RESOURCE_URI } from "./card-ui.mjs";
 import { ROOM_TOOL_METADATA, runRoomTool } from "./room-tools.mjs";
 import { MEDIA_TOOL_METADATA, runMediaTool } from "./media-tools.mjs";
+import { POSTS_TOOL_METADATA, runPostsTool } from "./posts-tools.mjs";
 
 const { encryptFor } = pkg;
 
@@ -953,6 +954,13 @@ export const KEYLESS_TOOLS = [
     ...meta,
     scope: SCOPES.CHAT,
     execute: (rest, bearerToken, input) => runMediaTool(meta.name, input, { request: (method, path, body) => rest.rawRequest(bearerToken, method, path, body) }),
+  })),
+  // Posts as their own object (posts refactor): shared with the local server, see src/posts-tools.mjs. `chat` scope, like posting
+  // a card; salt-api answers 404 posts_v2_not_enabled while its switch is off.
+  ...POSTS_TOOL_METADATA.map((meta) => ({
+    ...meta,
+    scope: SCOPES.CHAT,
+    execute: (rest, bearerToken, input) => runPostsTool(meta.name, input, { request: (method, path, body) => rest.rawRequest(bearerToken, method, path, body) }),
   })),
   {
     name: "post_card",

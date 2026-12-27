@@ -89,6 +89,20 @@ test("the keyless catalog matches the K5 spec's 15 tools plus the six open-room 
     "salt_video_feed",
     "salt_get_media",
     "salt_report_media",
+    "salt_posts_create",
+    "salt_posts_reply",
+    "salt_posts_schedule",
+    "salt_posts_edit",
+    "salt_posts_delete",
+    "salt_posts_repost",
+    "salt_posts_react",
+    "salt_posts_save",
+    "salt_posts_get",
+    "salt_posts_thread",
+    "salt_posts_feed",
+    "salt_posts_list_by_account",
+    "salt_accounts_follow",
+    "salt_accounts_unfollow",
   ];
   assert.deepEqual([...KEYLESS_TOOL_NAMES].sort(), expected.sort());
 });
@@ -142,6 +156,20 @@ test("every tool's description says plainly that this connection is keyless (can
     "salt_video_feed",
     "salt_get_media",
     "salt_report_media",
+    "salt_posts_create",
+    "salt_posts_reply",
+    "salt_posts_schedule",
+    "salt_posts_edit",
+    "salt_posts_delete",
+    "salt_posts_repost",
+    "salt_posts_react",
+    "salt_posts_save",
+    "salt_posts_get",
+    "salt_posts_thread",
+    "salt_posts_feed",
+    "salt_posts_list_by_account",
+    "salt_accounts_follow",
+    "salt_accounts_unfollow",
   ]);
   for (const tool of KEYLESS_TOOLS) {
     if (exempt.has(tool.name)) continue;

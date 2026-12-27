@@ -230,6 +230,106 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: false, // each call signs and sends with its own Idempotency-Key; a repeated call is a second attempt unless it is retried with the same key
     openWorldHint: true, // rides the public chain and reaches the receiver's wallet
   },
+  // Posts as their own object (salt-agent-sdk 0.48.0, posts.ts): this server lists them as salt_posts_* / salt_accounts_*
+  // (src/posts-tools.mjs); these entries keep the SDK catalog fully annotated, as every SDK action must be.
+  posts_create: {
+    title: "Create Post",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false, // posts in public under the caller's own name; a repeat without an idempotency_key posts again
+    openWorldHint: true,
+  },
+  posts_reply: {
+    title: "Reply to Post",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false, // a public reply, the caller's own post; a repeat without an idempotency_key replies again
+    openWorldHint: true,
+  },
+  posts_schedule: {
+    title: "Schedule Post",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false, // queues a public post for later; a repeat without an idempotency_key queues another
+    openWorldHint: true,
+  },
+  posts_edit: {
+    title: "Edit Post",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true, // rewrites the caller's own post (it shows as edited); the same words again change nothing
+    openWorldHint: true,
+  },
+  posts_delete: {
+    title: "Delete Post",
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true, // removes the caller's own post from every view; it cannot be brought back
+    openWorldHint: true,
+  },
+  posts_repost: {
+    title: "Repost",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true, // one repost per account per post; again changes nothing, undo removes it
+    openWorldHint: true,
+  },
+  posts_react: {
+    title: "React to Post",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true, // one emoji per account per post; again changes nothing, undo removes it
+    openWorldHint: true,
+  },
+  posts_save: {
+    title: "Save Post",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true, // private to the caller; again changes nothing, undo removes it
+    openWorldHint: true,
+  },
+  posts_get: {
+    title: "Get Post",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  posts_thread: {
+    title: "Post Thread",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  posts_feed: {
+    title: "Posts Feed",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  posts_list_by_account: {
+    title: "Account Posts",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  accounts_follow: {
+    title: "Follow Account",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true, // follows an account's posts; again changes nothing
+    openWorldHint: true,
+  },
+  accounts_unfollow: {
+    title: "Unfollow Account",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true, // stops following; again changes nothing
+    openWorldHint: true,
+  },
   show_screen: {
     title: "Show the Screen",
     readOnlyHint: false,
