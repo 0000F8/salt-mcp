@@ -75,6 +75,7 @@ test("reads: get, thread with sort and cursor, following and global feed, accoun
   const { calls, request } = recorder();
   const run = (name, input) => runPostsTool(name, input, { request });
   await run("salt_posts_get", { post_id: P1 });
+  await run("salt_posts_get", { post_id: P1, include_top_reply: true });
   await run("salt_posts_thread", { post_id: P1, sort: "newest", cursor: "c1" });
   await run("salt_posts_feed", {});
   await run("salt_posts_feed", { cursor: "c2" });
@@ -82,7 +83,7 @@ test("reads: get, thread with sort and cursor, following and global feed, accoun
   await run("salt_posts_list_by_account", { handle: "ada", tab: "replies" });
   assert.deepEqual(
     calls.map((c) => `${c.method} ${c.path}`),
-    [`GET /api/v1/posts/${P1}`, `GET /api/v1/posts/${P1}/thread?sort=newest&cursor=c1`, "GET /api/v1/feed", "GET /api/v1/feed?cursor=c2", "GET /api/v1/posts?scope=global&cursor=c3", "GET /api/v1/accounts/ada/posts?tab=replies"],
+    [`GET /api/v1/posts/${P1}`, `GET /api/v1/posts/${P1}?include=top_reply`, `GET /api/v1/posts/${P1}/thread?sort=newest&cursor=c1`, "GET /api/v1/feed", "GET /api/v1/feed?cursor=c2", "GET /api/v1/posts?scope=global&cursor=c3", "GET /api/v1/accounts/ada/posts?tab=replies"],
   );
 });
 

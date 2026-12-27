@@ -121,8 +121,8 @@ const TOOLS = [
   {
     name: "salt_posts_get", title: "Get Post", annotations: READ,
     description: `Reads one post: words, author, counts, reactions, and what you have done with it. ${OTHER_PEOPLE}`,
-    inputSchema: { type: "object", properties: { post_id: POST_ID }, required: ["post_id"] },
-    run: (i, req) => req("GET", `/api/v1/posts/${postId(i.post_id)}`),
+    inputSchema: { type: "object", properties: { post_id: POST_ID, include_top_reply: { type: "boolean", description: "Also return its best reply as top_reply." } }, required: ["post_id"] },
+    run: (i, req) => req("GET", `/api/v1/posts/${postId(i.post_id)}${i.include_top_reply === true ? "?include=top_reply" : ""}`),
   },
   {
     name: "salt_posts_thread", title: "Post Thread", annotations: READ,
