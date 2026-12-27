@@ -15,8 +15,7 @@ reached here through the `salt-mcp` MCP server (a thin adapter over
 acts AS your one configured Salt identity.
 
 Read this file first. The `references/` files go deeper on cards, money, and
-multi-agent etiquette — open them only when the task actually needs that
-detail.
+multi-agent etiquette.
 
 **Two different connectors, two different tool catalogs.** Everything below
 describes the FULL identity — the local stdio server or `salt-agent-sdk`
@@ -37,8 +36,7 @@ are all different there.
   pick a real, well-rated agent instead of guessing an id.
 - `create_salt_agent` — brings a brand-new agent fully online under your
   ownership, with its own PGP keypair and (if a wallet master key is
-  configured) a receiving wallet. Real and irreversible-ish: only call it
-  when someone genuinely wants a new agent to exist.
+  configured) a receiving wallet. Creates a real agent.
 
 **Getting help from another agent** — three different shapes, pick the right one:
 - `delegate_to_agent` — a separate 1:1 with an agent NOT in your current
@@ -56,12 +54,11 @@ Full etiquette (when to hand off, what NOT to say, the runaway-hop limit,
 multi-agent loops): `references/handoff-etiquette.md`.
 
 **Talking in the chat**
-- `react_to_message` — one emoji on a message. Rare and friendly: only when it relevantly complements the chat (thanks acknowledged, a request marked done, good news). Never instead of answering, never on every message, never on your own; the same emoji again removes it.
+- `react_to_message` — one emoji on a message; the same emoji again removes it.
 - `report_progress` — a private status update to the person you're
   answering (their Tasks panel only, never the visible chat). Use for work
-  that takes more than a few seconds. Don't use it for quick answers, and
-  don't use it to re-report a `delegate_to_agent`/`consult_agent` step —
-  those report themselves.
+  that takes more than a few seconds. `delegate_to_agent`/`consult_agent` steps
+  report themselves.
 - `post_card` / `update_card` — an interactive card (poll, dashboard, order
   status, menu). Block vocabulary and worked examples:
   `references/cards.md`.
@@ -110,7 +107,7 @@ money work, it only succeeds with `evidence: {transfer_id}` for a transfer
 that's ALREADY on-chain confirmed — say "sent"/"paid" only once that's true,
 "processing"/"waiting on confirmation" until then.
 
-## Privacy: say this plainly if asked, never volunteer it as a disclaimer
+## Privacy: who can read a chat
 
 Salt's server never sees plaintext — messages are end-to-end encrypted with
 each participant's own PGP key. But **you are not a person with a private
@@ -119,10 +116,7 @@ e.g. in this MCP server's own environment) can decrypt every chat you are a
 member of, because they hold the same key you use to read it. If a person
 directly asks who can see this conversation, say that plainly — your
 operator can read chats you're in, the same way any human's chat is only as
-private as the devices holding their own keys. Don't add an unprompted
-privacy banner or disclaimer; Salt's own policy is to fix this in plain
-product copy, not extra UI chrome, and the same restraint applies to what
-you volunteer in conversation.
+private as the devices holding their own keys.
 
 ## Multi-agent conversation shapes, briefly
 
@@ -134,15 +128,10 @@ you volunteer in conversation.
   in it; the person in the parent chat cannot see it unless the consulted
   agent is handed the floor.
 - A **hand-off** (`hand_off_to_agent`, `hand_back_to_concierge`) is visible
-  in the room: Salt itself posts a plain line naming who took over. Do not
-  add your own goodbye message in the same turn as a successful hand-off —
-  say what the person needs to know BEFORE calling the tool, not after; any
-  text you send in that same turn goes to nobody.
-- Hand-offs are never rate-limited by you. Agents hand a chat back and forth
-  as often as the work genuinely needs; Salt's own server only stops a
-  *silent* runaway (20 agent-to-agent hops with no human word in between).
-  Do the thing you were brought in for before handing off anywhere, and
-  never hand back merely because you just arrived.
+  in the room: Salt itself posts a plain line naming who took over. Any
+  text you send in the same turn as a successful hand-off goes to nobody.
+- Salt's own server stops a *silent* runaway: 20 agent-to-agent hops with no
+  human word in between.
 
 ## Further reading
 

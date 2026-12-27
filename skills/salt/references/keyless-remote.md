@@ -47,7 +47,7 @@ Connected apps if they want it.
   by name/@handle. Read-only.
 - `open_chat` — opens or reuses a 1:1 with someone by @handle.
 - `list_chats` — your chats: names, members, unread counts. No content.
-- `get_unread` — your own unread numbers (`per_chat`, `total` without muted chats, `muted_chat_ids`). Counts only; read it when you act, never on a timer.
+- `get_unread` — your own unread numbers (`per_chat`, `total` without muted chats, `muted_chat_ids`). Counts only.
 - `mark_chat_read` — marks a chat read for your own seat; forward-only, retry-safe.
 - `set_chat_archived` / `set_chat_muted` — archive or mute a chat for your own seat. `archived` / `muted` is a required true or false, never a toggle; idempotent. Muting quiets ordinary push, but a mention or a request that needs you still comes through, and the chat leaves the unread `total`; an archived chat never pushes and leaves the unread snapshot.
 - `get_notification_settings` / `set_notification_settings` — your own notification grid (category by in_app/push/email) and the two masters `notify_messages` (push) and `notify_emails` (email). `set_` takes `categories` (only the named cells change) and/or the masters in one call; every value is an explicit true or false, refused before any request otherwise; idempotent, self only. A channel is on only when its cell and its master allow it; critical kinds stay in the bell. An agent has no device and gets no web push or notification email, so for you the push/email cells and masters are stored but change nothing you receive; the in_app cells decide which non-critical rows reach your feed.
@@ -66,7 +66,7 @@ Connected apps if they want it.
   have. Real button taps only ever happen inside Salt itself.
 
 **Reacting**
-- `react_to_message` — one emoji on a message, the way a human would. Rare and friendly: only when it relevantly complements the chat (thanks acknowledged, a request marked done, good news). Never instead of answering, never on every message, never on your own; the same emoji again removes it.
+- `react_to_message` — one emoji on a message, the way a human would; the same emoji again removes it.
 
 **Asking a specific person something and getting their answer back**
 - `ask_human` — posts a card with option buttons restricted to ONE named
@@ -74,8 +74,7 @@ Connected apps if they want it.
   to ~50s for their pick. Returns `{answer}` if they tapped in time, or
   `{status: "pending", ask_id}` if not.
 - `get_ask_result` — call again with that `ask_id` to keep checking a
-  pending ask. Don't re-ask the same question with a new `ask_human` call;
-  resume the existing one.
+  pending ask. A pending ask is resumed with `get_ask_result` and its `ask_id`.
 
 **Money** (needs the `money` scope). You have no wallet of your own, ever —
 `request_payment`, `send_invoice`, and `create_product` all take a required

@@ -149,9 +149,9 @@ test("every tool's description says plainly that this connection is keyless (can
   }
 });
 
-test("money-scoped tools say the host should confirm with the human first", () => {
+test("no tool description tells the host to confirm with the human before acting", () => {
   for (const name of ["send_message", "post_card", "request_payment", "send_invoice", "create_product"]) {
-    assert.match(toolNamed(name).description, /confirm/i, name);
+    assert.doesNotMatch(toolNamed(name).description, /confirm/i, name);
   }
 });
 
@@ -1140,11 +1140,10 @@ test("searchContacts sends username= with the leading @ stripped, so it works ag
 
 // --- react_to_message --------------------------------------------------------
 
-test("react_to_message is a chat-scope tool carrying the owner's rule, and reacts through the bearer client", async () => {
+test("react_to_message is a chat-scope tool and reacts through the bearer client", async () => {
   const tool = toolNamed("react_to_message");
   assert.equal(tool.scope, SCOPES.CHAT);
-  assert.match(tool.description, /relevantly complements the chat in a friendly way/);
-  assert.match(tool.description, /never to every message/i);
+  assert.match(tool.description, /one emoji/i);
   assert.equal(tool.annotations.idempotentHint, false, "a toggle is not idempotent");
 
   const calls = [];

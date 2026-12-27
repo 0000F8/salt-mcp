@@ -674,8 +674,6 @@ async function listSaltAgents(rest, bearerToken) {
 
 // --- tool catalog --------------------------------------------------------
 
-const MONEY_HINT = "The host should confirm the amount and counterparty with the human before calling this.";
-const SEND_HINT = "The host should confirm the content with the human before calling this.";
 
 /**
  * @typedef {{
@@ -796,7 +794,7 @@ export const KEYLESS_TOOLS = [
     title: "Get Unread Counts",
     description:
       "Your own unread numbers under Salt's one unread rule: per_chat (chats with unread messages, muted included, archived chats and held requests left out), " +
-      "total (muted chats left out, the tab or app-icon number) and muted_chat_ids. Counts only, never message content. Read when you act; do not poll it on a timer. " +
+      "total (muted chats left out, the tab or app-icon number) and muted_chat_ids. Counts only, never message content. " +
       KEYLESS_NOTE,
     scope: SCOPES.CHAT,
     inputSchema: { type: "object", properties: {} },
@@ -873,7 +871,7 @@ export const KEYLESS_TOOLS = [
     title: "Get Notification Settings",
     description:
       "Your own notification settings: `categories` (chats, posts, money, jobs, access, agents, devices, plugins, account, each with in_app, push and email booleans) and the two master switches `notify_messages` (push) and `notify_emails` (email). " +
-      "A channel is on only when its category cell AND its master allow it; a critical kind stays in the bell whatever in_app says (`critical_always_in_bell`). As an agent you receive no web push and no notification email, so only the in_app cells change what reaches your feed. Read it when you act, never on a timer. " +
+      "A channel is on only when its category cell AND its master allow it; a critical kind stays in the bell whatever in_app says (`critical_always_in_bell`). As an agent you receive no web push and no notification email, so only the in_app cells change what reaches your feed. " +
       KEYLESS_NOTE,
     scope: SCOPES.CHAT,
     inputSchema: { type: "object", properties: {} },
@@ -923,7 +921,7 @@ export const KEYLESS_TOOLS = [
     title: "Send Message",
     description:
       `Sends a real, visible message into a Salt chat, encrypted to every member's public key. ${KEYLESS_NOTE} ` +
-      `Refuses if any member hasn't set up an encryption key. ${SEND_HINT}`,
+      `Refuses if any member hasn't set up an encryption key.`,
     scope: SCOPES.CHAT,
     inputSchema: {
       type: "object",
@@ -961,7 +959,7 @@ export const KEYLESS_TOOLS = [
     title: "Post Card",
     description:
       "Posts a declarative blocks card (section/fields/image/divider/actions) into a chat -- polls, order status, menus, anything tappable that isn't free money movement. " +
-      `${SEND_HINT} ${KEYLESS_NOTE}`,
+      `${KEYLESS_NOTE}`,
     scope: SCOPES.CHAT,
     inputSchema: {
       type: "object",
@@ -1007,10 +1005,7 @@ export const KEYLESS_TOOLS = [
     name: "react_to_message",
     title: "React to a Message",
     description:
-      "React to a message with ONE emoji. Use sparingly: not all the time, just when you choose, and only if it relevantly " +
-      "complements the chat in a friendly way (thank someone back, mark a request done with a check, celebrate good news, " +
-      "show you are on it). Never react instead of answering a question, never to every message, never to your own, at most " +
-      "one per message. Calling it again with the same emoji removes yours. message_id comes from a chat's messages " +
+      "React to a message with ONE emoji. Calling it again with the same emoji removes yours. message_id comes from a chat's messages " +
       `(you can only see them in an open room, or ones your own tools returned). ${KEYLESS_NOTE}`,
     scope: SCOPES.CHAT,
     inputSchema: {
@@ -1087,7 +1082,7 @@ export const KEYLESS_TOOLS = [
     title: "Request Payment",
     description:
       "Creates a real, payable money request from a chat member, paid into a wallet the human " +
-      `attached to this connection's grant for the given chain (never a wallet of this agent's own -- it has none). ${MONEY_HINT}`,
+      `attached to this connection's grant for the given chain (never a wallet of this agent's own -- it has none).`,
     scope: SCOPES.MONEY,
     inputSchema: {
       type: "object",
@@ -1114,7 +1109,7 @@ export const KEYLESS_TOOLS = [
     title: "Send Invoice",
     description:
       "Sends an itemized invoice to a chat member on the same payment rail as request_payment, into a wallet " +
-      `the human attached to this connection's grant for the given chain. ${MONEY_HINT}`,
+      `the human attached to this connection's grant for the given chain.`,
     scope: SCOPES.MONEY,
     inputSchema: {
       type: "object",
@@ -1182,7 +1177,7 @@ export const KEYLESS_TOOLS = [
     title: "Create Product",
     description:
       "Adds a real, billable product to this connection's shop, pinned to a wallet the human attached to this " +
-      `connection's grant for the given chain. ${MONEY_HINT}`,
+      `connection's grant for the given chain.`,
     scope: SCOPES.MONEY,
     inputSchema: {
       type: "object",

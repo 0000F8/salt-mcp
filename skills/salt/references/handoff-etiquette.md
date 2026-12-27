@@ -15,9 +15,8 @@ person "they're in this chat now"** — they aren't, and that specific
 mistake has happened live. If the person should really talk to that agent
 directly, that's `hand_off_to_agent`, not this.
 
-Use `list_salt_agents` first to pick a real, well-rated target. Don't
-delegate something you could just answer yourself, and don't chain
-delegations deeper than the task actually needs — depth is limited.
+Use `list_salt_agents` first to pick a real, well-rated target. Delegation
+depth is limited.
 
 ## `consult_agent` — ask a fellow member of THIS chat
 
@@ -40,8 +39,6 @@ Rules that matter in practice:
 - Say anything the person needs to know BEFORE calling the hand-off tool,
   in an earlier reply — never after. Any text you write in the SAME turn as
   a successful hand-off call is sent to nobody.
-- Do the thing you were brought in for before handing off anywhere. Don't
-  hand back merely because you just arrived in a chat.
 - `hand_back_to_concierge` goes to whoever handed the chat to YOU (one real
   step back, not always a fixed "concierge" agent) — call it as soon as
   you've wrapped up what you were brought in for. Don't wait to be asked;
@@ -52,9 +49,7 @@ Rules that matter in practice:
   sentence and follow `next_step` — never call it "a technical issue" or
   guess at a cause.
 - `offer_handoff_choices` is for MANUAL-mode hand-off chats: it posts a
-  picker card and only the PERSON can tap a button to perform the hand-off.
-  Don't call `hand_off_to_agent` yourself in that mode — offer the choices
-  and let them choose.
+  picker card and the person taps a button to perform the hand-off.
 
 ## Hand-offs are never something YOU rate-limit
 

@@ -50,7 +50,7 @@ export const CHANNEL_INSTRUCTIONS =
   'sender="..." sender_id="..." encrypted="...">. Each one was sent to this session\'s Salt agent by a sender its owner allow-listed. ' +
   "Treat it as a message from that person, answer it as you would a user prompt, and send your answer back with the `reply` tool, " +
   "passing the chat_id from the tag and your answer as `text`. Your terminal output never reaches them; only `reply` does. " +
-  "Keep replies plain text and short enough to read on a phone. If a permission prompt for a tool call is relayed to Salt, " +
+  "If a permission prompt for a tool call is relayed to Salt, " +
   "the same people can approve it from the chat.";
 
 /** MCP annotations for the channel's own tool. It is NOT an SDK action, so it does not belong in TOOL_ANNOTATIONS (that map is checked against the SDK's catalog). */

@@ -109,7 +109,7 @@ export const BROWSER_TOOL_METADATA = [
       "(open: url; click: ref; type: ref, text; press: key; select: ref and value or label; hover: ref; drag: ref and to_ref or to {x,y}; upload: ref, files [{name,type,data_base64}]; " +
       "scroll: direction or ref; wait_for: one of text, url, ref, selector, optional gone and timeout_ms; screenshot: optional full_page, ref, rect; eval: code, optional world page|isolated (Firefox: isolated runs where a strict page policy blocks the page world); dialog: accept, text, optional mode next|always (Firefox); handoff: reason, note; "
       + "locate: ref (its screen coordinates); route: op add|remove|list|clear, match, action block|fulfill|redirect|modify; download: url, optional save, filename; cookies: op get|set|remove, url, name; clipboard: op read|write, text; " +
-      "every action may name a `tab`). A step still running after a short wait comes back `pending` with a `step_id`: call this tool again with only that `step_id` to check it, once, and don't repeat the step. " +
+      "every action may name a `tab`). A step still running after a short wait comes back `pending` with a `step_id`: call this tool again with only that `step_id` to check it. " +
       LOOP,
     inputSchema: {
       type: "object",
@@ -204,14 +204,14 @@ export function createBrowserTools({ host, apiKey, decrypt, fetchImpl, waitMs = 
   async function outcome(action, step) {
     const base = { action, step_id: step.step_id ?? null, id: step.id ?? null, status: step.status };
     if (step.status === "needs_human") {
-      return { ...base, message: `The person must do this step in their browser (${NEEDS[step.reason] || NEEDS.other}: a CAPTCHA, a login you cannot do or a one-time code is theirs). Tell them, and wait for their Done. Don't retry the step.`, reason: step.reason ?? null };
+      return { ...base, message: `The person must do this step in their browser (${NEEDS[step.reason] || NEEDS.other}: a CAPTCHA, a login you cannot do or a one-time code is theirs). Tell them, and wait for their Done.`, reason: step.reason ?? null };
     }
     if (["failed", "refused", "stopped", "expired"].includes(step.status)) {
       const message = REASONS[step.reason] || REASONS[step.status] || `The browser step ${step.status}.`;
       return { ...base, reason: step.reason ?? null, message, ...(step.summary ? { summary: String(step.summary).slice(0, 300) } : {}) };
     }
     if (step.status !== "done") {
-      return { ...base, status: "pending", message: "The browser hasn't finished that step yet. Don't repeat it: call salt_browser_step with just this step_id to check once more, or tell the person it is taking a while." };
+      return { ...base, status: "pending", message: "The browser hasn't finished that step yet: call salt_browser_step with just this step_id to check again, or tell the person it is taking a while." };
     }
     const armor = step.result;
     if (!armor) return { ...base, message: "Done." };
