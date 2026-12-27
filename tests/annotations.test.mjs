@@ -61,7 +61,8 @@ test("no stale annotation entries for tools the SDK no longer defines", () => {
   // bump so the two merge in either order. Delete this allowance once package.json requires that SDK.
   // show_screen lands in salt-agent-sdk 0.38.0 (the screen card), same arrangement.
   // device_session_withdraw and device_session_stop land in salt-agent-sdk 0.47.0 (withdraw a waiting device session), same arrangement.
-  const ahead = new Set(["browser_grants", "browser_step", "show_screen", "device_session_withdraw", "device_session_stop"]);
+  // send_transfer lands in salt-agent-sdk 0.48.0 (the D3 money rail), same arrangement.
+  const ahead = new Set(["browser_grants", "browser_step", "show_screen", "device_session_withdraw", "device_session_stop", "send_transfer"]);
   const stale = Object.keys(TOOL_ANNOTATIONS).filter((name) => !liveNames.has(name) && !ahead.has(name));
   assert.deepEqual(stale, [], `Annotated tool(s) no longer in the SDK's action catalog: ${stale.join(", ")}`);
 });

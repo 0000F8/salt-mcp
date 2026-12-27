@@ -223,6 +223,13 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // withdrawing again leaves the same state (an ended request stays ended; a live one answers not_waiting)
     openWorldHint: true, // the person's computer stops being asked and the next agent in its queue moves up
   },
+  send_transfer: {
+    title: "Send Transfer",
+    readOnlyHint: false,
+    destructiveHint: true, // moves crypto from the agent's own wallet after Salt's dry-run policy check; a sent transfer cannot be taken back
+    idempotentHint: false, // each call signs and sends with its own Idempotency-Key; a repeated call is a second attempt unless it is retried with the same key
+    openWorldHint: true, // rides the public chain and reaches the receiver's wallet
+  },
   show_screen: {
     title: "Show the Screen",
     readOnlyHint: false,
