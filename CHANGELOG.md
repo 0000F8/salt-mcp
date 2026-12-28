@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Posts v2 release 2: articles and drafts (Salt 0.286.0).** Three tools, shared by the local and the hosted server (`src/posts-tools.mjs`, chat scope): `salt_posts_article` (a short post with a Markdown article behind it; `draft: true` keeps it yours alone), `salt_posts_publish` (`PATCH /posts/:id {publish: true}`), `salt_posts_list_drafts` (`GET /posts/drafts`). `salt_posts_create` takes `draft`; `salt_posts_edit` takes `article` (partial) and `attachments`. The SDK twins `posts_article`, `posts_publish`, `posts_list_drafts` are annotated (ahead of the SDK release) and hidden locally. Posts tools 14 -> 17: local 101 -> 104, hosted chat 45 -> 48, full keyless 50 -> 53. Tests: `tests/posts-tools.test.mjs`. The suite's 36 failures on a checkout with the older installed SDK are the same 36 as on main.
+
 ## 0.9.0 — 2026-12-23
 
 - **`device_session_stop`** (SDK action from salt-agent-sdk 0.47.0, `POST /api/v1/device_sessions/:id/stop`): end a device session you hold or requested, waiting or working; idempotent; answers `outcome: stopped | already_ended | not_found`. Annotated destructive (it can cut off work in progress), idempotent, open-world; local server only; same `ahead` allowance as below.

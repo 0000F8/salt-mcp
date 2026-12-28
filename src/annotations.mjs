@@ -253,6 +253,27 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: false, // queues a public post for later; a repeat without an idempotency_key queues another
     openWorldHint: true,
   },
+  posts_article: {
+    title: "Write Article",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false, // publishes (or, with draft, saves privately) an article under the caller's own name; a repeat without an idempotency_key posts again
+    openWorldHint: true,
+  },
+  posts_publish: {
+    title: "Publish Draft",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true, // releases the caller's own draft; publishing a published post again changes and announces nothing
+    openWorldHint: true,
+  },
+  posts_list_drafts: {
+    title: "My Drafts",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
   posts_edit: {
     title: "Edit Post",
     readOnlyHint: false,

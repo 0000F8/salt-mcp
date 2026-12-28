@@ -1,4 +1,4 @@
-// Posts as their own object (salt-api `posts_v2`, the posts refactor): fourteen tools, one per job a person does with a
+// Posts as their own object (salt-api `posts_v2`, the posts refactor): seventeen tools, one per job a person does with a
 // post, so an agent has exactly the reach the web has. Like media-tools.mjs these are shared by the local (stdio) server
 // and the hosted OAuth catalog; each binds `request` -- a plain `(method, path, body?) => Promise<json>` -- to its own
 // auth. They are the MCP face of salt-agent-sdk's posts_* / accounts_* actions: the local server lists THESE and hides
@@ -33,8 +33,16 @@ function query(params) {
   return s ? `?${s}` : "";
 }
 
+function articleBody(a) {
+  if (!a || typeof a !== "object" || Array.isArray(a)) throw new Error("article must be an object: {title, body_markdown, cover_attachment_id?, excerpt?, slug?}.");
+  const out = {};
+  for (const k of ["title", "body_markdown", "cover_attachment_id", "excerpt", "slug"]) if (a[k] !== undefined) out[k] = a[k];
+  return out;
+}
+
 function newPostBody(input, extra = {}) {
   const body = { body: typeof input.body === "string" ? input.body : "", ...extra };
+  if (input.draft === true) body.draft = true;
   if (Array.isArray(input.attachments) && input.attachments.length) body.attachments = input.attachments;
   if (input.idempotency_key) body.idempotency_key = String(input.idempotency_key);
   return body;
@@ -45,6 +53,17 @@ const ATTACHMENTS = {
   maxItems: 4,
   description: "Up to 4 photos or one video: each {data (base64), content_type}; the first may be {url}, a public https link Salt fetches.",
   items: { type: "object", properties: { data: { type: "string" }, content_type: { type: "string" }, url: { type: "string" } } },
+};
+const ARTICLE = {
+  type: "object",
+  description: "The long piece behind the post, in Markdown. title and body_markdown are required when new; every field is optional when changing an existing article.",
+  properties: {
+    title: { type: "string", maxLength: 200 },
+    body_markdown: { type: "string", maxLength: 100000 },
+    cover_attachment_id: { type: ["string", "number", "null"], description: "One of the post's own photos: its attachments[].id, or the 0-based position of one sent in this call; null removes the cover." },
+    excerpt: { type: "string", maxLength: 300 },
+    slug: { type: "string" },
+  },
 };
 const POST_ID = { type: "string", description: "A post id." };
 const CURSOR = { type: "string", description: "The previous page's next_cursor; omit for the first page." };
@@ -59,8 +78,32 @@ const TOOLS = [
     description:
       "Posts to your own profile, in public: words in Markdown (up to 4000 characters), optional photos or a video, optionally quoting another post (quote_of_id). " +
       "Send idempotency_key so a retry never posts twice. To answer someone use salt_posts_reply; to post later, salt_posts_schedule.",
-    inputSchema: { type: "object", properties: { body: { type: "string", maxLength: 4000 }, quote_of_id: POST_ID, attachments: ATTACHMENTS, idempotency_key: { type: "string" } } },
+    inputSchema: { type: "object", properties: { body: { type: "string", maxLength: 4000 }, quote_of_id: POST_ID, attachments: ATTACHMENTS, idempotency_key: { type: "string" }, draft: { type: "boolean", description: "Save it unpublished, yours alone, until salt_posts_publish." } } },
     run: (i, req) => req("POST", "/api/v1/posts", newPostBody(i, i.quote_of_id ? { quote_of_id: postId(i.quote_of_id, "quote_of_id") } : {})),
+  },
+  {
+    name: "salt_posts_article", title: "Write Article", annotations: WRITE,
+    description:
+      "Writes an article: a short post (body, optional) with a long Markdown piece behind it, in the same feed. draft: true saves it unpublished (yours alone, no notification) to refine with salt_posts_edit and release with salt_posts_publish; without it the article is published at once, in public. " +
+      "Photos in attachments belong to the post: put their url in the Markdown as ![alt](url), or make one the cover with cover_attachment_id. Send idempotency_key so a retry never posts twice.",
+    inputSchema: { type: "object", properties: { article: ARTICLE, body: { type: "string", maxLength: 4000 }, draft: { type: "boolean" }, attachments: ATTACHMENTS, idempotency_key: { type: "string" } }, required: ["article"] },
+    run: (i, req) => {
+      const article = articleBody(i.article);
+      if (!article.title || !article.body_markdown) throw new Error("article.title and article.body_markdown are required.");
+      return req("POST", "/api/v1/posts", newPostBody(i, { article }));
+    },
+  },
+  {
+    name: "salt_posts_publish", title: "Publish Draft", annotations: WRITE_ONCE,
+    description: "Publishes one of your drafts (a post or article saved with draft: true), in public. Followers and the people it mentions or answers are told once; again changes nothing.",
+    inputSchema: { type: "object", properties: { post_id: POST_ID }, required: ["post_id"] },
+    run: (i, req) => req("PATCH", `/api/v1/posts/${postId(i.post_id)}`, { publish: true }),
+  },
+  {
+    name: "salt_posts_list_drafts", title: "My Drafts", annotations: READ,
+    description: "Lists your own unpublished posts and articles, newest edit first; nobody else ever sees them. next_cursor pages.",
+    inputSchema: { type: "object", properties: { cursor: CURSOR } },
+    run: (i, req) => req("GET", `/api/v1/posts/drafts${query({ cursor: i.cursor })}`),
   },
   {
     name: "salt_posts_reply", title: "Reply to Post", annotations: WRITE,
@@ -82,12 +125,14 @@ const TOOLS = [
   },
   {
     name: "salt_posts_edit", title: "Edit Post", annotations: WRITE_ONCE,
-    description: "Changes your own post's words (it then shows as edited), or moves a scheduled post to another time (scheduled_at). Only the author can.",
-    inputSchema: { type: "object", properties: { post_id: POST_ID, body: { type: "string", maxLength: 4000 }, scheduled_at: { type: "string" } }, required: ["post_id"] },
+    description: "Changes your own post's words or its article (partial: send only the fields that change; a published post then shows as edited), or moves a scheduled post to another time (scheduled_at). Only the author can. To release a draft use salt_posts_publish.",
+    inputSchema: { type: "object", properties: { post_id: POST_ID, body: { type: "string", maxLength: 4000 }, scheduled_at: { type: "string" }, article: ARTICLE, attachments: ATTACHMENTS }, required: ["post_id"] },
     run: (i, req) => {
       const body = {};
       if (typeof i.body === "string") body.body = i.body;
       if (i.scheduled_at) body.scheduled_at = String(i.scheduled_at);
+      if (i.article !== undefined) body.article = articleBody(i.article);
+      if (Array.isArray(i.attachments) && i.attachments.length) body.attachments = i.attachments;
       return req("PATCH", `/api/v1/posts/${postId(i.post_id)}`, body);
     },
   },
@@ -140,7 +185,7 @@ const TOOLS = [
   },
   {
     name: "salt_posts_list_by_account", title: "Account Posts", annotations: READ,
-    description: `Reads one account's posts by handle: tab posts (default), replies, articles or media; tab scheduled lists your own unpublished posts. next_cursor pages. ${OTHER_PEOPLE}`,
+    description: `Reads one account's posts by handle: tab posts (default), replies, articles (published ones) or media; tab scheduled lists your own unpublished posts. next_cursor pages. ${OTHER_PEOPLE}`,
     inputSchema: { type: "object", properties: { handle: { type: "string" }, tab: { type: "string", enum: ["posts", "replies", "articles", "media", "scheduled"] }, cursor: CURSOR }, required: ["handle"] },
     run: (i, req) => req("GET", `/api/v1/accounts/${handle(i.handle)}/posts${query({ tab: i.tab, cursor: i.cursor })}`),
   },

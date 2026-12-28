@@ -67,6 +67,8 @@ test("no stale annotation entries for tools the SDK no longer defines", () => {
     "browser_grants", "browser_step", "show_screen", "device_session_withdraw", "device_session_stop", "send_transfer",
     "posts_create", "posts_reply", "posts_schedule", "posts_edit", "posts_delete", "posts_repost", "posts_react", "posts_save",
     "posts_get", "posts_thread", "posts_feed", "posts_list_by_account", "accounts_follow", "accounts_unfollow",
+    // posts release 2 (articles and drafts) lands in the next salt-agent-sdk, same arrangement.
+    "posts_article", "posts_publish", "posts_list_drafts",
   ]);
   const stale = Object.keys(TOOL_ANNOTATIONS).filter((name) => !liveNames.has(name) && !ahead.has(name));
   assert.deepEqual(stale, [], `Annotated tool(s) no longer in the SDK's action catalog: ${stale.join(", ")}`);

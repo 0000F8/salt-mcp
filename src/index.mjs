@@ -115,6 +115,7 @@ const SDK_BROWSER_ACTIONS = new Set(["browser_grants", "browser_step"]);
 const SDK_POSTS_ACTIONS = new Set([
   "posts_create", "posts_reply", "posts_schedule", "posts_edit", "posts_delete", "posts_repost", "posts_react", "posts_save",
   "posts_get", "posts_thread", "posts_feed", "posts_list_by_account", "accounts_follow", "accounts_unfollow",
+  "posts_article", "posts_publish", "posts_list_drafts",
 ]);
 const SDK_HIDDEN_ACTIONS = new Set([...SDK_BROWSER_ACTIONS, ...SDK_POSTS_ACTIONS]);
 

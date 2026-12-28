@@ -18,8 +18,8 @@ function recorder(answer = { ok: true }) {
   return { calls, request };
 }
 
-test("fourteen tools, each annotated with title and all four hints, none with a dot in its name", () => {
-  assert.equal(POSTS_TOOL_NAMES.size, 14);
+test("seventeen tools, each annotated with title and all four hints, none with a dot in its name", () => {
+  assert.equal(POSTS_TOOL_NAMES.size, 17);
   for (const meta of POSTS_TOOL_METADATA) {
     assert.match(meta.name, /^salt_[a-z_]+$/);
     assert.ok(meta.description.length > 30);
@@ -31,9 +31,9 @@ test("fourteen tools, each annotated with title and all four hints, none with a 
 
 test("reads are read-only, delete is the one destructive tool, creates are not idempotent", () => {
   const by = Object.fromEntries(POSTS_TOOL_METADATA.map((m) => [m.name, m.annotations]));
-  for (const n of ["salt_posts_get", "salt_posts_thread", "salt_posts_feed", "salt_posts_list_by_account"]) assert.equal(by[n].readOnlyHint, true, n);
+  for (const n of ["salt_posts_get", "salt_posts_thread", "salt_posts_feed", "salt_posts_list_by_account", "salt_posts_list_drafts"]) assert.equal(by[n].readOnlyHint, true, n);
   assert.deepEqual(POSTS_TOOL_METADATA.filter((m) => m.annotations.destructiveHint).map((m) => m.name), ["salt_posts_delete"]);
-  for (const n of ["salt_posts_create", "salt_posts_reply", "salt_posts_schedule"]) assert.equal(by[n].idempotentHint, false, n);
+  for (const n of ["salt_posts_create", "salt_posts_reply", "salt_posts_schedule", "salt_posts_article"]) assert.equal(by[n].idempotentHint, false, n);
 });
 
 test("create, reply and schedule POST /api/v1/posts with the contract's body", async () => {
@@ -104,13 +104,13 @@ test("the server's structured refusal reaches the caller untouched", async () =>
   await assert.rejects(() => runPostsTool("salt_posts_get", { post_id: P1 }, { request }), (e) => e === refusal);
 });
 
-test("the hosted OAuth catalog carries all fourteen at chat scope, and every SDK twin is annotated", () => {
+test("the hosted OAuth catalog carries all seventeen at chat scope, and every SDK twin is annotated", () => {
   for (const name of POSTS_TOOL_NAMES) {
     const tool = KEYLESS_TOOLS.find((t) => t.name === name);
     assert.ok(tool, `${name} is in the keyless catalog`);
     assert.equal(tool.scope, "chat");
   }
-  for (const action of ["posts_create", "posts_reply", "posts_schedule", "posts_edit", "posts_delete", "posts_repost", "posts_react", "posts_save", "posts_get", "posts_thread", "posts_feed", "posts_list_by_account", "accounts_follow", "accounts_unfollow"]) {
+  for (const action of ["posts_create", "posts_reply", "posts_schedule", "posts_edit", "posts_delete", "posts_repost", "posts_react", "posts_save", "posts_get", "posts_thread", "posts_feed", "posts_list_by_account", "accounts_follow", "accounts_unfollow", "posts_article", "posts_publish", "posts_list_drafts"]) {
     assert.ok(TOOL_ANNOTATIONS[action], `${action} is annotated`);
   }
 });
@@ -120,11 +120,29 @@ test("the SDK carries the matching actions, and the local server lists the salt_
   const sdk = require("salt-agent-sdk");
   const actions = sdk.createActions({ client: sdk.createSaltClient({ host: "https://example.invalid" }), identities: sdk.createIdentityStore(), pgpPassphrase: "x", publicWebhookUrl: "https://example.invalid/" });
   const names = new Set(actions.definitions.map((d) => d.name));
-  for (const a of Object.keys(TOOL_ANNOTATIONS).filter((n) => n.startsWith("posts_") || n.startsWith("accounts_"))) assert.ok(names.has(a), `SDK action ${a}`);
+  // posts_article / posts_publish / posts_list_drafts land in the SDK release after 0.47.0 (annotated ahead of it, like the others)
+  const ahead = new Set(["posts_article", "posts_publish", "posts_list_drafts"]);
+  for (const a of Object.keys(TOOL_ANNOTATIONS).filter((n) => (n.startsWith("posts_") || n.startsWith("accounts_")) && !ahead.has(n))) assert.ok(names.has(a), `SDK action ${a}`);
   const { createLocalHandlers } = await import("../src/index.mjs");
   const caller = { saltAppId: "1", username: "bot", displayName: "Bot", apiKey: "k", publicKey: "p", privateKey: "x" };
   const listed = createLocalHandlers({ actions, caller, host: "https://example.invalid" }).listTools().map((t) => t.name);
   assert.ok(listed.includes("salt_posts_create"));
   assert.ok(!listed.includes("posts_create"), "the SDK twin is hidden");
   assert.equal(new Set(listed).size, listed.length);
+});
+
+test("article, publish and list_drafts hit the routes with the server's body shapes", async () => {
+  const { calls, request } = recorder();
+  await runPostsTool("salt_posts_article", { article: { title: "T", body_markdown: "# H", cover_attachment_id: 0, junk: 1 }, body: "teaser", draft: true, idempotency_key: "k" }, { request });
+  await runPostsTool("salt_posts_publish", { post_id: P1 }, { request });
+  await runPostsTool("salt_posts_list_drafts", { cursor: "c1" }, { request });
+  await runPostsTool("salt_posts_edit", { post_id: P1, article: { title: "N" } }, { request });
+  await runPostsTool("salt_posts_create", { body: "d", draft: true }, { request });
+  assert.deepEqual(calls[0], { method: "POST", path: "/api/v1/posts", body: { body: "teaser", draft: true, article: { title: "T", body_markdown: "# H", cover_attachment_id: 0 }, idempotency_key: "k" } });
+  assert.deepEqual(calls[1], { method: "PATCH", path: `/api/v1/posts/${P1}`, body: { publish: true } });
+  assert.deepEqual(calls[2], { method: "GET", path: "/api/v1/posts/drafts?cursor=c1", body: undefined });
+  assert.deepEqual(calls[3].body, { article: { title: "N" } });
+  assert.deepEqual(calls[4].body, { body: "d", draft: true });
+  await assert.rejects(() => runPostsTool("salt_posts_article", { article: { title: "only" } }, { request }), /body_markdown/);
+  await assert.rejects(() => runPostsTool("salt_posts_publish", { post_id: "nope" }, { request }), /uuid/);
 });
