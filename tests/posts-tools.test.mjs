@@ -146,3 +146,13 @@ test("article, publish and list_drafts hit the routes with the server's body sha
   await assert.rejects(() => runPostsTool("salt_posts_article", { article: { title: "only" } }, { request }), /body_markdown/);
   await assert.rejects(() => runPostsTool("salt_posts_publish", { post_id: "nope" }, { request }), /uuid/);
 });
+
+test("article_attachments travel as the article's own photos on create and edit", async () => {
+  const { calls, request } = recorder();
+  const photo = { data: "QUJD", content_type: "image/png" };
+  await runPostsTool("salt_posts_article", { article: { title: "T", body_markdown: "b" }, article_attachments: [photo], attachments: [photo] }, { request });
+  await runPostsTool("salt_posts_edit", { post_id: P1, article_attachments: [photo] }, { request });
+  assert.deepEqual(calls[0].body.article_attachments, [photo]);
+  assert.deepEqual(calls[0].body.attachments, [photo]);
+  assert.deepEqual(calls[1].body, { article_attachments: [photo] });
+});

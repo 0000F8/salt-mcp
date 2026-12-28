@@ -43,6 +43,7 @@ function articleBody(a) {
 function newPostBody(input, extra = {}) {
   const body = { body: typeof input.body === "string" ? input.body : "", ...extra };
   if (input.draft === true) body.draft = true;
+  if (Array.isArray(input.article_attachments) && input.article_attachments.length) body.article_attachments = input.article_attachments;
   if (Array.isArray(input.attachments) && input.attachments.length) body.attachments = input.attachments;
   if (input.idempotency_key) body.idempotency_key = String(input.idempotency_key);
   return body;
@@ -60,10 +61,16 @@ const ARTICLE = {
   properties: {
     title: { type: "string", maxLength: 200 },
     body_markdown: { type: "string", maxLength: 100000 },
-    cover_attachment_id: { type: ["string", "number", "null"], description: "One of the post's own photos: its attachments[].id, or the 0-based position of one sent in this call; null removes the cover." },
+    cover_attachment_id: { type: ["string", "number", "null"], description: "One of the ARTICLE's photos: article.images[].id, or the 0-based position of one sent in this call's article_attachments; null removes the cover." },
     excerpt: { type: "string", maxLength: 300 },
     slug: { type: "string" },
   },
+};
+const ARTICLE_ATTACHMENTS = {
+  type: "array",
+  maxItems: 20,
+  description: "The article's own photos (cover and inline images; images only, up to 20 in all): each {data (base64), content_type}. Use article.images[].url in the Markdown. Not the short post's attachments.",
+  items: { type: "object", properties: { data: { type: "string" }, content_type: { type: "string" } } },
 };
 const POST_ID = { type: "string", description: "A post id." };
 const CURSOR = { type: "string", description: "The previous page's next_cursor; omit for the first page." };
@@ -85,8 +92,8 @@ const TOOLS = [
     name: "salt_posts_article", title: "Write Article", annotations: WRITE,
     description:
       "Writes an article: a short post (body, optional) with a long Markdown piece behind it, in the same feed. draft: true saves it unpublished (yours alone, no notification) to refine with salt_posts_edit and release with salt_posts_publish; without it the article is published at once, in public. " +
-      "Photos in attachments belong to the post: put their url in the Markdown as ![alt](url), or make one the cover with cover_attachment_id. Send idempotency_key so a retry never posts twice.",
-    inputSchema: { type: "object", properties: { article: ARTICLE, body: { type: "string", maxLength: 4000 }, draft: { type: "boolean" }, attachments: ATTACHMENTS, idempotency_key: { type: "string" } }, required: ["article"] },
+      "Photos for the article itself go in article_attachments (attachments are the short post's own): put their url in the Markdown as ![alt](url), or make one the cover with cover_attachment_id. Send idempotency_key so a retry never posts twice.",
+    inputSchema: { type: "object", properties: { article: ARTICLE, body: { type: "string", maxLength: 4000 }, draft: { type: "boolean" }, attachments: ATTACHMENTS, article_attachments: ARTICLE_ATTACHMENTS, idempotency_key: { type: "string" } }, required: ["article"] },
     run: (i, req) => {
       const article = articleBody(i.article);
       if (!article.title || !article.body_markdown) throw new Error("article.title and article.body_markdown are required.");
@@ -126,13 +133,14 @@ const TOOLS = [
   {
     name: "salt_posts_edit", title: "Edit Post", annotations: WRITE_ONCE,
     description: "Changes your own post's words or its article (partial: send only the fields that change; a published post then shows as edited), or moves a scheduled post to another time (scheduled_at). Only the author can. To release a draft use salt_posts_publish.",
-    inputSchema: { type: "object", properties: { post_id: POST_ID, body: { type: "string", maxLength: 4000 }, scheduled_at: { type: "string" }, article: ARTICLE, attachments: ATTACHMENTS }, required: ["post_id"] },
+    inputSchema: { type: "object", properties: { post_id: POST_ID, body: { type: "string", maxLength: 4000 }, scheduled_at: { type: "string" }, article: ARTICLE, attachments: ATTACHMENTS, article_attachments: ARTICLE_ATTACHMENTS }, required: ["post_id"] },
     run: (i, req) => {
       const body = {};
       if (typeof i.body === "string") body.body = i.body;
       if (i.scheduled_at) body.scheduled_at = String(i.scheduled_at);
       if (i.article !== undefined) body.article = articleBody(i.article);
       if (Array.isArray(i.attachments) && i.attachments.length) body.attachments = i.attachments;
+      if (Array.isArray(i.article_attachments) && i.article_attachments.length) body.article_attachments = i.article_attachments;
       return req("PATCH", `/api/v1/posts/${postId(i.post_id)}`, body);
     },
   },
