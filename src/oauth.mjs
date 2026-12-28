@@ -41,7 +41,7 @@ export function loadOAuthConfig(env = process.env) {
     resource: env.MCP_RESOURCE_URL || "https://mcp.saltapp.ai/mcp",
     // Salt is the OAuth 2.1 authorization server for this resource.
     issuer: env.MCP_ISSUER || "https://saltapp.ai",
-    scopesSupported: ["chat", "money"],
+    scopesSupported: ["chat", "money", "computer"],
   };
 }
 

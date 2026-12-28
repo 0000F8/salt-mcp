@@ -18,7 +18,7 @@ test("loadOAuthConfig defaults match the K5 contract exactly", () => {
   const config = loadOAuthConfig({});
   assert.equal(config.resource, "https://mcp.saltapp.ai/mcp");
   assert.equal(config.issuer, "https://saltapp.ai");
-  assert.deepEqual(config.scopesSupported, ["chat", "money"]);
+  assert.deepEqual(config.scopesSupported, ["chat", "money", "computer"]);
 });
 
 test("loadOAuthConfig honours env overrides for local/dev/test runs", () => {

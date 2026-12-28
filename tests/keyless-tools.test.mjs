@@ -106,6 +106,12 @@ test("the keyless catalog matches the K5 spec's 15 tools plus the six open-room 
     "salt_posts_list_by_account",
     "salt_accounts_follow",
     "salt_accounts_unfollow",
+    "list_computers",
+    "request_computer",
+    "get_computer_session",
+    "run_computer_task",
+    "stop_computer_session",
+    "withdraw_computer_request",
   ];
   assert.deepEqual([...KEYLESS_TOOL_NAMES].sort(), expected.sort());
 });
@@ -176,6 +182,12 @@ test("every tool's description says plainly that this connection is keyless (can
     "salt_posts_list_by_account",
     "salt_accounts_follow",
     "salt_accounts_unfollow",
+    // Metadata only; run_computer_task, the one that sends text, says it is keyless.
+    "list_computers",
+    "request_computer",
+    "get_computer_session",
+    "stop_computer_session",
+    "withdraw_computer_request",
   ]);
   for (const tool of KEYLESS_TOOLS) {
     if (exempt.has(tool.name)) continue;
@@ -194,9 +206,9 @@ test("post_card and update_card declare the MCP Apps ui:// resource link", () =>
   assert.equal(toolNamed("update_card").ui.resourceUri, CARD_UI_RESOURCE_URI);
 });
 
-test("scopes partition into exactly chat and money, matching the K5 contract's two toggles", () => {
+test("scopes partition into exactly chat, money and computer", () => {
   for (const tool of KEYLESS_TOOLS) {
-    assert.ok([SCOPES.CHAT, SCOPES.MONEY].includes(tool.scope), `${tool.name} has an unknown scope: ${tool.scope}`);
+    assert.ok([SCOPES.CHAT, SCOPES.MONEY, SCOPES.COMPUTER].includes(tool.scope), `${tool.name} has an unknown scope: ${tool.scope}`);
   }
   const moneyTools = KEYLESS_TOOLS.filter((t) => t.scope === SCOPES.MONEY).map((t) => t.name);
   assert.deepEqual(moneyTools.sort(), ["create_product", "get_payment_status", "list_products", "request_payment", "send_invoice"].sort());

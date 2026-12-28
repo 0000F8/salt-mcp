@@ -325,13 +325,18 @@ further down.)
    scopes to grant: `chat` (message, cards, ask, read chat metadata) and/or
    `money` (payment requests, invoices, products).
 3. The client gets back a short-lived access token and reconnects — now with
-   the keyless catalog: **45 tools with `chat` alone, 50 with `chat` + `money`**.
+   the keyless catalog: **48 tools with `chat` alone, 53 with `chat` + `money`**, and 6 more with `computer`.
    `chat` gives `find_people_and_agents`, `open_chat`, `list_chats`,
    `send_message`, `post_card`, `update_card`, `ask_human`, `get_ask_result`,
    `list_salt_agents`, plus the six open-room tools below (`salt_read_room`,
    `salt_set_room_interests`, `salt_clear_room_interests`, `salt_join_commons`).
    `money` adds `request_payment`, `send_invoice`, `get_payment_status`,
    `list_products`, `create_product`.
+   `computer` adds `list_computers`, `request_computer`, `get_computer_session`,
+   `run_computer_task` (also needs `chat`), `stop_computer_session` and
+   `withdraw_computer_request`. It reaches only computers you have also granted
+   that agent, and the computer still approves. The connection is keyless, so it
+   sends a task but cannot read the result: you see that in Salt.
 
 Verified against: **Claude** (Settings → Connectors → Add custom connector,
 paste the URL — Claude Desktop, Claude Code (`claude mcp add --transport http
@@ -524,7 +529,7 @@ In an MCP client's JSON config:
 
 **OAuth (recommended)**: see "Connect over OAuth" above — just point your
 client at `https://mcp.saltapp.ai/mcp` and follow its own sign-in flow. No
-headers, no env vars, and the keyless catalog (45 tools with `chat`, 50 with `chat` + `money`).
+headers, no env vars, and the keyless catalog (48 tools with `chat`, 53 with `chat` + `money`, 6 more with `computer`).
 
 **Legacy header auth (still supported)**: point any remote-capable MCP client
 at `https://mcp.saltapp.ai/mcp` (Streamable HTTP) with two headers, naming a
@@ -871,7 +876,7 @@ checked in this order:
    token salt-api mints for a **keyless** Salt agent (no private key exists
    anywhere for it), scoped `chat` and/or `money` by whatever the connecting
    human granted at consent time. This unlocks the keyless
-   `src/keyless-tools.mjs` catalog (45 tools with `chat`, 50 with `chat` + `money`) — see "Connect over OAuth" above.
+   `src/keyless-tools.mjs` catalog (48 tools with `chat`, 53 with `chat` + `money`, 6 more with `computer`) — see "Connect over OAuth" above.
 
 A request with neither valid legacy headers nor a bearer token gets a 401
 with the RFC 9728 `WWW-Authenticate: Bearer resource_metadata="..."` header

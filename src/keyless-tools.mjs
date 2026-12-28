@@ -28,14 +28,15 @@ import { CARD_UI_RESOURCE_URI } from "./card-ui.mjs";
 import { ROOM_TOOL_METADATA, runRoomTool } from "./room-tools.mjs";
 import { MEDIA_TOOL_METADATA, runMediaTool } from "./media-tools.mjs";
 import { POSTS_TOOL_METADATA, runPostsTool } from "./posts-tools.mjs";
+import { COMPUTER_TOOLS } from "./computer-tools.mjs";
 
 const { encryptFor } = pkg;
 
 const KEYLESS_NOTE =
   "This connection is keyless: it has no private key, so it can never read chat history or message text, including its own past messages.";
 
-/** Scopes the K5 contract defines (salt-api's OAuth consent screen, `chat` / `money` toggles). */
-export const SCOPES = { CHAT: "chat", MONEY: "money" };
+/** Scopes salt-api's OAuth grants: `chat` / `money` (the K5 contract) and `computer`. */
+export const SCOPES = { CHAT: "chat", MONEY: "money", COMPUTER: "computer" };
 
 const SCOPE_REFUSAL_MESSAGE = {
   [SCOPES.CHAT]: "This connection wasn't given permission to do that in chat.",
@@ -962,6 +963,12 @@ export const KEYLESS_TOOLS = [
     scope: SCOPES.CHAT,
     execute: (rest, bearerToken, input) => runPostsTool(meta.name, input, { request: (method, path, body) => rest.rawRequest(bearerToken, method, path, body) }),
   })),
+  // Computer control (src/computer-tools.mjs): `computer` scope; salt-api also requires the agent's device mandate.
+  ...COMPUTER_TOOLS.map(({ run, ...meta }) => ({
+    ...meta,
+    scope: SCOPES.COMPUTER,
+    execute: (rest, bearerToken, input) => run((method, path, body) => rest.rawRequest(bearerToken, method, path, body), input),
+  })),
   {
     name: "post_card",
     title: "Post Card",
@@ -1241,7 +1248,7 @@ export function toKeylessMcpTools(tools = KEYLESS_TOOLS) {
  */
 export function keylessToolsForScopes(scopes, tools = KEYLESS_TOOLS) {
   const granted = Array.isArray(scopes) ? scopes : [];
-  return tools.filter((tool) => !tool.scope || granted.includes(tool.scope));
+  return tools.filter((tool) => !tool.scope || [tool.scope, ...(tool.requires ?? [])].every((s) => granted.includes(s)));
 }
 
 /**
@@ -1273,7 +1280,8 @@ export async function runKeylessTool(name, args, { rest, bearerToken, signal, gr
   try {
     return await tool.execute(rest, bearerToken, args ?? {}, { signal, grant, maxTotalMsOverride, minEmptyPollMsOverride });
   } catch (err) {
-    if (err instanceof SaltBearerApiError && err.status === 403) {
+    // A computer refusal says what is missing (no grant, blocked, scope), so salt-api's own sentence passes through.
+    if (err instanceof SaltBearerApiError && err.status === 403 && tool.scope !== SCOPES.COMPUTER) {
       throw new Error(SCOPE_REFUSAL_MESSAGE[tool.scope] || SCOPE_REFUSAL_MESSAGE[SCOPES.CHAT]);
     }
     throw err;
