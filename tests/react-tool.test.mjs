@@ -19,11 +19,10 @@ function handlersWith(fetchImpl) {
   return createLocalHandlers({ actions, caller, host: "https://x.test", fetchImpl });
 }
 
-test("react_to_message is listed, annotated truthfully, and carries the owner's rule", () => {
+test("react_to_message is listed, annotated truthfully, and says how a repeat behaves", () => {
   const tool = handlersWith(async () => ({})).listTools().find((t) => t.name === "react_to_message");
   assert.ok(tool);
-  assert.match(tool.description, /relevantly complements the chat in a friendly way/);
-  assert.match(tool.description, /never to every message/i);
+  assert.match(tool.description, /same emoji removes/i);
   assert.deepEqual([...tool.inputSchema.required].sort(), ["emoji", "message_id"]);
   const a = TOOL_ANNOTATIONS.react_to_message;
   assert.equal(a.readOnlyHint, false);

@@ -57,19 +57,9 @@ test("every live salt-agent-sdk action has a registered annotation", () => {
 test("no stale annotation entries for tools the SDK no longer defines", () => {
   const definitions = buildDefinitions();
   const liveNames = new Set(definitions.map((d) => d.name));
-  // browser_grants / browser_step land in salt-agent-sdk 0.37.0 (browse-parity wave); annotated here ahead of the SDK
-  // bump so the two merge in either order. Delete this allowance once package.json requires that SDK.
-  // show_screen lands in salt-agent-sdk 0.38.0 (the screen card), same arrangement.
-  // device_session_withdraw and device_session_stop land in salt-agent-sdk 0.47.0 (withdraw a waiting device session), same arrangement.
-  // send_transfer lands in salt-agent-sdk 0.48.0 (the D3 money rail), same arrangement.
-  // posts_* and accounts_* land in salt-agent-sdk 0.48.0 (posts as their own object), same arrangement.
-  const ahead = new Set([
-    "browser_grants", "browser_step", "show_screen", "device_session_withdraw", "device_session_stop", "send_transfer",
-    "posts_create", "posts_reply", "posts_schedule", "posts_edit", "posts_delete", "posts_repost", "posts_react", "posts_save",
-    "posts_get", "posts_thread", "posts_feed", "posts_list_by_account", "accounts_follow", "accounts_unfollow",
-    // posts release 2 (articles and drafts) lands in the next salt-agent-sdk, same arrangement.
-    "posts_article", "posts_publish", "posts_list_drafts",
-  ]);
+  // posts_article / posts_publish / posts_list_drafts land in salt-agent-sdk 0.48.0 (articles and drafts): annotated
+  // ahead of that publish. Delete this allowance once package.json requires 0.48.
+  const ahead = new Set(["posts_article", "posts_publish", "posts_list_drafts"]);
   const stale = Object.keys(TOOL_ANNOTATIONS).filter((name) => !liveNames.has(name) && !ahead.has(name));
   assert.deepEqual(stale, [], `Annotated tool(s) no longer in the SDK's action catalog: ${stale.join(", ")}`);
 });
