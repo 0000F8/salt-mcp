@@ -67,6 +67,7 @@ export const REPLY_TOOL = {
     properties: {
       chat_id: { type: "string", description: "The chat to reply in (the chat_id attribute of the <channel> tag)." },
       text: { type: "string", description: "The message to send, plain text." },
+      queue: { type: "boolean", description: "Wait behind any recipient that is mid-turn: it gets the message when its turn ends. The result then has queued_for (ids; empty means delivered at once)." },
     },
     required: ["chat_id", "text"],
     additionalProperties: false,
@@ -354,16 +355,17 @@ export function createChannelBridge({
   }
 
   /** Encrypts for exactly the members just checked (never a separately fetched list) and posts. Errors propagate. */
-  async function sendEncrypted(chatId, users, text) {
+  async function sendEncrypted(chatId, users, text, queue) {
     // The send guard: fingerprints of the keys used. A stale_recipient_keys refusal re-encrypts once to the keys Salt returns.
-    await sendWithFreshKeys(users, async (current) => {
+    return sendWithFreshKeys(users, async (current) => {
       const recipientKeys = current.filter((u) => idKey(u.id) !== idKey(caller.saltAppId) && u.public_key).map((u) => u.public_key);
       if (recipientKeys.length === 0) throw new Error(`chat ${chatId} has no member public keys to encrypt for.`);
       const message = await encrypt(text, recipientKeys);
       const senderMessage = await encrypt(text, [caller.publicKey]);
       const guard = buildGuard(current, caller.saltAppId);
       // delegations, mentions, then the options (guard fields need a salt-agent-sdk with the key-reset release; older ones ignore them)
-      return client.postMessage(caller.apiKey, chatId, message, senderMessage, undefined, undefined, guard.recipientFingerprints ? guard : undefined);
+      const options = { ...(guard.recipientFingerprints ? guard : {}), ...(queue ? { queue: true } : {}) };
+      return client.postMessage(caller.apiKey, chatId, message, senderMessage, undefined, undefined, Object.keys(options).length ? options : undefined);
     });
   }
 
@@ -376,7 +378,7 @@ export function createChannelBridge({
   }
 
   /** The `reply` tool. */
-  async function reply({ chat_id: chatId, text } = {}) {
+  async function reply({ chat_id: chatId, text, queue } = {}) {
     const id = String(chatId ?? "").trim();
     if (typeof text !== "string" || !text.trim()) throw new Error("reply needs non-empty `text`.");
     if (text.length > MAX_REPLY_CHARS) throw new Error(`reply text is over ${MAX_REPLY_CHARS} characters; send it in parts.`);
@@ -389,8 +391,8 @@ export function createChannelBridge({
     }
     const openRoomReply = async () => {
       if (!openRooms) throw new Error(`Won't send into chat ${id}: it is an open room, and open rooms are off (SALT_CHANNEL_OPEN_ROOMS=1 turns them on).`);
-      await client.postPlainMessage(caller.apiKey, id, text);
-      return { sent: true, chat_id: id, encrypted: false };
+      const posted = await client.postPlainMessage(caller.apiKey, id, text, queue ? { queue: true } : undefined);
+      return { sent: true, chat_id: id, encrypted: false, ...(posted?.queued_for ? { queued_for: posted.queued_for } : {}) };
     };
     if (!seen.encrypted) return openRoomReply();
 
@@ -398,8 +400,8 @@ export function createChannelBridge({
     if (chat?.encrypted === false) return openRoomReply();
     const reason = unsafeChatReason({ chat, selfId: caller.saltAppId, allowedIds });
     if (reason) throw new Error(`Won't send into chat ${id}: ${reason}.`);
-    await sendEncrypted(id, chat.users, text);
-    return { sent: true, chat_id: id, encrypted: true };
+    const posted = await sendEncrypted(id, chat.users, text, queue);
+    return { sent: true, chat_id: id, encrypted: true, ...(posted?.queued_for ? { queued_for: posted.queued_for } : {}) };
   }
 
   /** The chat approvals go to, with its members, or undefined. Always an encrypted chat of allow-listed people only. */

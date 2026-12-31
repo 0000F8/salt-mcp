@@ -161,9 +161,10 @@ export function createSaltBearerClient({ host, fetchImpl, authHeaders }) {
      * Post a ciphertext message. No senderMessage for a keyless agent (no private key to read one back with).
      * `guard` is the send guard ({recipientFingerprints, senderFingerprint}, see send-guard.mjs).
      */
-    async postMessage(bearerToken, chatId, message, senderMessage, guard) {
+    async postMessage(bearerToken, chatId, message, senderMessage, guard, queue) {
       const body = { chat_id: chatId, message, ...guardBody(guard) };
       if (senderMessage) body.sender_message = senderMessage;
+      if (queue) body.queue = true;
       return request("POST", "/api/v1/messages", bearerToken, body);
     },
 

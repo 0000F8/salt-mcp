@@ -269,8 +269,20 @@ export async function makeWorld({ lockMode = "login", scheme = "vault", wrapCase
     if (method === "POST" && path === "/api/v1/messages") {
       const body = JSON.parse(init.body);
       posted.push({ body, headers: init.headers });
-      return json({ id: "9001", message_id: "9001", chat_id: body.chat_id });
+      return json({ id: "9001", message_id: "9001", chat_id: body.chat_id, ...(body.queue ? { queued_for: [BOT_ID] } : {}) });
     }
+
+    if (method === "GET" && /^\/api\/v1\/chats\/[^/]+\/queue$/.test(path)) {
+      return json({
+        items: [{ message_id: "9001", agent_id: BOT_ID, queued_at: "2026-01-01T00:00:00Z", releases_by: "2026-01-01T00:15:00Z" }],
+        working: [{ agent_id: BOT_ID, since: "2026-01-01T00:00:00Z", expires_at: "2026-01-01T00:00:45Z", stoppable: true, can_stop: true }],
+      });
+    }
+    if (method === "DELETE" && /^\/api\/v1\/messages\/[^/]+\/queue$/.test(path)) {
+      if (path.includes("9002")) return json({ error: "That message isn't queued.", code: "not_queued" }, 409);
+      return new Response(null, { status: 204 });
+    }
+    if (method === "POST" && /^\/api\/v1\/(messages\/[^/]+\/send_now|chats\/[^/]+\/turns\/[^/]+\/stop)$/.test(path)) return json({ ok: true });
 
     m = /^\/api\/v1\/cards\/([^/]+)\/actions$/.exec(path);
     if (method === "POST" && m) {

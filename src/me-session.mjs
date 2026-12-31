@@ -182,9 +182,9 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     return true;
   }
 
-  async function postJson(path, body, headers) {
-    let res = await request("POST", path, { body, headers });
-    if (await pickupThenRetry(res)) res = await request("POST", path, { body, headers });
+  async function writeJson(method, path, body, headers, what) {
+    let res = await request(method, path, { body, headers });
+    if (await pickupThenRetry(res)) res = await request(method, path, { body, headers });
     if (!res.ok) {
       let detail = "";
       let refusal;
@@ -195,12 +195,12 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
       } catch {
         // no body worth showing
       }
-      const err = new MeError(`Salt refused the message (${res.status})${detail}`, { status: res.status });
+      const err = new MeError(`Salt refused ${what} (${res.status})${detail}`, { status: res.status });
       // The refusal's machine code and (for stale_recipient_keys) the current members, so a sender can re-encrypt once.
       if (refusal && typeof refusal === "object") err.body = { code: refusal.code, members: refusal.members };
       throw err;
     }
-    return res.json();
+    return res.status === 204 ? null : res.json();
   }
 
   async function getBytes(path, maxBytes = MAX_ATTACHMENT_BYTES + 16) {
@@ -342,7 +342,8 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     /** Reads and writes sign in and unlock first, so a tool never reaches Salt without the key being ready. */
     get: async (path) => (await ensureUnlocked(), getJson(path)),
     getBytes: async (path, maxBytes) => (await ensureUnlocked(), getBytes(path, maxBytes)),
-    post: async (path, body, headers) => (await ensureUnlocked(), postJson(path, body, headers)),
+    post: async (path, body, headers) => (await ensureUnlocked(), writeJson("POST", path, body, headers, "the message")),
+    delete: async (path) => (await ensureUnlocked(), writeJson("DELETE", path, undefined, undefined, "that")),
     decrypt: async (body) => {
       await ensureUnlocked();
       return decryptText(body);

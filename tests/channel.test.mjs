@@ -847,3 +847,17 @@ test("a permission request from Claude Code arrives over MCP and the verdict goe
     [["notifications/claude/channel/permission", { request_id: "abcde", behavior: "allow" }]]
   );
 });
+
+test("reply with queue: true asks Salt to queue it and shows queued_for", async () => {
+  const salt = fakeSalt();
+  const sent = [];
+  salt.postMessage = async (...args) => {
+    sent.push(args[6]);
+    return { queued_for: [ADA_ID] };
+  };
+  const { bridge } = makeBridge({ salt });
+  await bridge.onMessage(messageCtx());
+  const result = await bridge.reply({ chat_id: CHAT, text: "later", queue: true });
+  assert.equal(sent[0].queue, true);
+  assert.deepEqual(result.queued_for, [ADA_ID]);
+});

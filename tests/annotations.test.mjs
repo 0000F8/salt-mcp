@@ -59,7 +59,8 @@ test("no stale annotation entries for tools the SDK no longer defines", () => {
   const liveNames = new Set(definitions.map((d) => d.name));
   // posts_article / posts_publish / posts_list_drafts land in salt-agent-sdk 0.48.0 (articles and drafts): annotated
   // ahead of that publish. Delete this allowance once package.json requires 0.48.
-  const ahead = new Set(["posts_article", "posts_publish", "posts_list_drafts"]);
+  // chat_queue_get / queued_message_* / turn_stop (Queue and Stop) are in that same unpublished release.
+  const ahead = new Set(["posts_article", "posts_publish", "posts_list_drafts", "chat_queue_get", "queued_message_remove", "queued_message_send_now", "turn_stop"]);
   const stale = Object.keys(TOOL_ANNOTATIONS).filter((name) => !liveNames.has(name) && !ahead.has(name));
   assert.deepEqual(stale, [], `Annotated tool(s) no longer in the SDK's action catalog: ${stale.join(", ")}`);
 });

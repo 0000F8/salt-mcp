@@ -381,9 +381,9 @@ async function sendMessage(rest, bearerToken, input) {
   // sender's own entry in the recipient map.
   const result = await sendWithFreshKeys(members, async (current) => {
     const ciphertext = await encryptFor(text, current.map((m) => m.public_key));
-    return rest.postMessage(bearerToken, chatId, ciphertext, undefined, buildGuard(current));
+    return rest.postMessage(bearerToken, chatId, ciphertext, undefined, buildGuard(current), input.queue === true);
   });
-  return { sent: true, message_id: str(result?.id ?? null) };
+  return { sent: true, message_id: str(result?.id ?? null), ...(result?.queued_for ? { queued_for: result.queued_for.map(String) } : {}) };
 }
 
 async function postCardTool(rest, bearerToken, input) {
@@ -937,10 +937,11 @@ export const KEYLESS_TOOLS = [
       properties: {
         chat_id: { type: "string" },
         text: { type: "string", description: "The message to send, plain text." },
+        queue: { type: "boolean", description: "Wait behind any recipient that is mid-turn: it gets the message when its turn ends. The result then has queued_for (ids; empty means delivered at once)." },
       },
       required: ["chat_id", "text"],
     },
-    outputSchema: { type: "object", properties: { sent: { type: "boolean" }, message_id: { type: ["string", "null"] } }, required: ["sent"] },
+    outputSchema: { type: "object", properties: { sent: { type: "boolean" }, message_id: { type: ["string", "null"] }, queued_for: { type: "array", items: { type: "string" } } }, required: ["sent"] },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     execute: sendMessage,
   },

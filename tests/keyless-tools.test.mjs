@@ -1372,3 +1372,20 @@ test("a 403 (no chat scope) and a 422 from the settings route surface as errors,
   await assert.rejects(() => runKeylessTool("get_notification_settings", {}, { rest, bearerToken: "tok" }), /wasn't given permission to do that in chat/);
   await assert.rejects(() => runKeylessTool("set_notification_settings", { notify_emails: true }, { rest, bearerToken: "tok" }), (e) => e instanceof SaltBearerApiError && e.status === 422);
 });
+
+test("send_message passes queue through and shows queued_for", async () => {
+  const alice = await generateKeypair("alice-pass");
+  const seen = [];
+  const rest = {
+    async getChat() {
+      return { session: { users: [{ id: "alice-0000-0000-0000-000000000000", username: "alice", public_key: alice.publicKey }] } };
+    },
+    async postMessage(...args) {
+      seen.push(args[5]);
+      return { id: "msg-1", queued_for: ["alice-0000-0000-0000-000000000000"] };
+    },
+  };
+  const result = await runKeylessTool("send_message", { chat_id: CHAT_ID, text: "later", queue: true }, { rest, bearerToken: "tok" });
+  assert.equal(seen[0], true);
+  assert.deepEqual(result.queued_for, ["alice-0000-0000-0000-000000000000"]);
+});

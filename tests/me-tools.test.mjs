@@ -57,12 +57,12 @@ test("nothing happens until the first tool call: no sign-in, no password asked",
 test("tools: salt_me_send is present by default and absent with --read-only; every tool is annotated", async () => {
   const world = await makeWorld();
   const names = (h) => h.listTools().map((t) => t.name).sort();
-  assert.deepEqual(names(handlersFor(world, { readOnly: true })), ["salt_me_find_chat", "salt_me_list_chats", "salt_me_live_status", "salt_me_read_attachment", "salt_me_read_chat", "salt_me_wait", "salt_me_watch", "salt_me_whoami", "salt_me_work"]);
+  assert.deepEqual(names(handlersFor(world, { readOnly: true })), ["salt_me_find_chat", "salt_me_list_chats", "salt_me_live_status", "salt_me_queue", "salt_me_read_attachment", "salt_me_read_chat", "salt_me_wait", "salt_me_watch", "salt_me_whoami", "salt_me_work"]);
   const withSend = handlersFor(world);
   assert.ok(names(withSend).includes("salt_me_send"));
   for (const tool of withSend.listTools()) {
     assert.ok(tool.annotations && typeof tool.annotations.readOnlyHint === "boolean", `${tool.name} has annotations`);
-    assert.equal(tool.annotations.readOnlyHint, !/^salt_me_(send|tap)$/.test(tool.name), tool.name);
+    assert.equal(tool.annotations.readOnlyHint, !/^salt_me_(send|tap|queue_remove|queue_send_now|stop_turn)$/.test(tool.name), tool.name);
   }
   const desc = withSend.listTools().find((t) => t.name === "salt_me_send").description;
   assert.match(desc, /immediately as the signed-in person/);
@@ -389,7 +389,7 @@ test("over MCP: results are JSON text with structuredContent, an image comes bac
   const world = await makeWorld();
   const { client, close } = await connect(world);
   const tools = (await client.listTools()).tools;
-  assert.equal(tools.length, 11);
+  assert.equal(tools.length, 15);
   const list = await client.callTool({ name: "salt_me_list_chats", arguments: {} });
   assert.equal(JSON.parse(textOf(list)).length, 4);
   const pic = await client.callTool({ name: "salt_me_read_attachment", arguments: { message_id: world.attachmentMessages.pic.id } });
@@ -612,4 +612,45 @@ test("salt_me_tap is absent and refused with --read-only; it validates ids; the 
   await assert.rejects(h.callTool("salt_me_tap", { card_id: CARD_ID }), /action_id is required/);
   assert.equal(world.tapped.length, 0);
   await assert.rejects(h.callTool("salt_me_tap", { card_id: CARD_ID, action_id: "pay_it" }), /Answer that one on your phone or in the browser\./);
+});
+
+test("queue: salt_me_send passes queue and shows queued_for; without it the body has no queue", async () => {
+  const world = await makeWorld();
+  const h = handlersFor(world);
+  const queued = await h.callTool("salt_me_send", { chat_id: CHAT_ADA, text: "later", queue: true });
+  assert.equal(world.posted.at(-1).body.queue, true);
+  assert.deepEqual(queued.queued_for, [BOT_ID]);
+  const plain = await h.callTool("salt_me_send", { chat_id: CHAT_ADA, text: "now" });
+  assert.equal("queue" in world.posted.at(-1).body, false);
+  assert.equal("queued_for" in plain, false);
+});
+
+test("queue and stop tools call the person-side routes", async () => {
+  const world = await makeWorld();
+  const h = handlersFor(world);
+  const q = await h.callTool("salt_me_queue", { chat_id: CHAT_GROUP });
+  assert.equal(q.items[0].message_id, "9001");
+  assert.equal(q.working[0].agent_id, BOT_ID);
+  assert.equal(typeof q.working[0].name, "string");
+  assert.deepEqual(await h.callTool("salt_me_queue_remove", { message_id: "9001" }), { removed: true, message_id: "9001" });
+  await assert.rejects(h.callTool("salt_me_queue_remove", { message_id: "9002" }), /isn't queued/);
+  assert.deepEqual(await h.callTool("salt_me_queue_send_now", { message_id: "9001" }), { sent: true, message_id: "9001" });
+  assert.deepEqual(await h.callTool("salt_me_stop_turn", { chat_id: CHAT_GROUP, agent_id: String(BOT_ID) }), { stopped: true, chat_id: CHAT_GROUP, agent_id: String(BOT_ID) });
+  const writes = world.requests.filter((r) => r.method !== "GET" && r.path.startsWith("/api/")).map((r) => `${r.method} ${r.path}`);
+  assert.deepEqual(writes, [
+    "DELETE /api/v1/messages/9001/queue",
+    "DELETE /api/v1/messages/9002/queue",
+    "POST /api/v1/messages/9001/send_now",
+    `POST /api/v1/chats/${CHAT_GROUP}/turns/${BOT_ID}/stop`,
+  ]);
+});
+
+test("--read-only: the queue can be read; remove, send now and stop are refused and nothing is written", async () => {
+  const world = await makeWorld();
+  const h = handlersFor(world, { readOnly: true });
+  await h.callTool("salt_me_queue", { chat_id: CHAT_GROUP });
+  for (const [name, args] of [["salt_me_queue_remove", { message_id: "9001" }], ["salt_me_queue_send_now", { message_id: "9001" }], ["salt_me_stop_turn", { chat_id: CHAT_GROUP, agent_id: "2" }]]) {
+    await assert.rejects(h.callTool(name, args), /--read-only/);
+  }
+  assert.deepEqual(world.requests.filter((r) => r.method !== "GET" && r.path.startsWith("/api/")), []);
 });

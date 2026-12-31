@@ -1,7 +1,8 @@
 // The tools of `salt-mcp --as-me`: the owner's AI reads the owner's own end-to-end
 // encrypted chats, decrypted on this computer, the way the Salt website shows
 // them. `salt_me_send` posts as the owner at once, with no
-// per-send approval, unless the server was started with --read-only (then the tool is absent).
+// per-send approval, unless the server was started with --read-only (then it and the other tools that change
+// something are absent).
 //
 // READ MODE NEVER WRITES. The read tools only ever call session.get /
 // session.getBytes. There is no code path here from a read tool to mark_read,
@@ -136,6 +137,19 @@ const READ_TOOLS = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Which Salt account is this", ...READ_ANNOTATIONS },
   },
+  {
+    name: "salt_me_queue",
+    title: "My queued Salt messages",
+    description:
+      "Shows, for one chat (chat_id or name): items, the owner's own messages still waiting for an agent's turn to end; and working, who is in a turn now and whether the owner can stop it (can_stop). " +
+      "Use message_id with salt_me_queue_remove or salt_me_queue_send_now, and agent_id with salt_me_stop_turn.",
+    inputSchema: {
+      type: "object",
+      properties: { chat_id: ID_PROP, name: { type: "string", description: "A chat or person name, used when chat_id is not known." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "My queued Salt messages", ...READ_ANNOTATIONS, openWorldHint: true },
+  },
 ];
 
 const LIVE_TOOLS = [
@@ -223,6 +237,7 @@ const SEND_TOOL = {
       chat_id: ID_PROP,
       text: { type: "string", description: `The message text, up to ${SEND_MAX_ENCRYPTED_CHARS} characters (${SEND_MAX_OPEN_CHARS} in an open room).` },
       mentions: { type: "array", items: { type: "string" }, description: "@handles of chat members to notify. Handles typed in the text are picked up too." },
+      queue: { type: "boolean", description: "Wait behind any agent that is working: it gets the message when its turn ends. The result then has queued_for (agent ids; empty means delivered at once)." },
     },
     required: ["chat_id", "text"],
     additionalProperties: false,
@@ -254,6 +269,43 @@ const TAP_TOOL = {
   },
   annotations: { title: "Tap a button on a Salt card as the owner", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
 };
+
+const WRITE_ANNOTATIONS = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true };
+const MESSAGE_ID_SCHEMA = {
+  type: "object",
+  properties: { message_id: { type: "string", description: "The queued message's id (from salt_me_queue or salt_me_send)." } },
+  required: ["message_id"],
+  additionalProperties: false,
+};
+
+const QUEUE_TOOLS = [
+  {
+    name: "salt_me_queue_remove",
+    title: "Take back a queued Salt message",
+    description: "Removes one of the owner's own messages that is still queued: it is never delivered. Refused (not_queued) once it has been delivered or removed. Only when the owner asked.",
+    inputSchema: MESSAGE_ID_SCHEMA,
+    annotations: { title: "Take back a queued Salt message", ...WRITE_ANNOTATIONS },
+  },
+  {
+    name: "salt_me_queue_send_now",
+    title: "Send a queued Salt message now",
+    description: "Delivers one of the owner's own queued messages now, while the agent is still working. Refused when it is no longer queued or the room is paused or stopped. Only when the owner asked.",
+    inputSchema: MESSAGE_ID_SCHEMA,
+    annotations: { title: "Send a queued Salt message now", ...WRITE_ANNOTATIONS },
+  },
+  {
+    name: "salt_me_stop_turn",
+    title: "Stop an agent's turn in a Salt chat",
+    description: "Stops one agent's current turn in a chat, as the owner. Only that turn ends; wakes and other messages are untouched, and queued messages are delivered. Get agent_id from salt_me_queue. Only when the owner asked.",
+    inputSchema: {
+      type: "object",
+      properties: { chat_id: ID_PROP, agent_id: { type: "string", description: "The working agent's id (working[].agent_id from salt_me_queue)." } },
+      required: ["chat_id", "agent_id"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Stop an agent's turn in a Salt chat", ...WRITE_ANNOTATIONS },
+  },
+];
 
 export const ME_TAP_TOOL_NAME = TAP_TOOL.name;
 export const ME_READ_TOOL_NAMES = new Set([...READ_TOOLS, ...LIVE_TOOLS].map((t) => t.name));
@@ -636,7 +688,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     };
   }
 
-  async function send({ chat_id, text: rawText, mentions } = {}) {
+  async function send({ chat_id, text: rawText, mentions, queue } = {}) {
     if (readOnly) throw new Error("Sending is off (salt-mcp was started with --read-only).");
     const id = String(chat_id ?? "").trim();
     if (!PLAIN_ID_RE.test(id)) throw new Error("chat_id must be a plain Salt id (a uuid or an integer).");
@@ -645,6 +697,8 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     const text = rawText.replace(/\r\n?/g, "\n");
     if (HIDDEN_CHARS.test(text.replace(/[\n\t]/g, ""))) throw new Error("That text has hidden or control characters (zero-width, direction marks and the like), so it was not sent.");
     if (mentions !== undefined && !(Array.isArray(mentions) && mentions.every((h) => typeof h === "string"))) throw new Error("mentions must be a list of @handles.");
+
+    if (queue !== undefined && typeof queue !== "boolean") throw new Error("queue must be true or false.");
 
     const chat = await session.get(`/api/v1/chats/${encodeURIComponent(id)}`);
     const info = chat?.session;
@@ -677,10 +731,52 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
       const body = encrypted ? await encryptForKeys(text, currentKeys) : text;
       // The guard names the key every member (this owner included) was encrypted to. Open rooms have no keys to guard.
       const guard = encrypted ? guardBody(buildGuard(current, me)) : {};
-      return session.post("/api/v1/messages", { chat_id: id, message: body, mentions: [...ids], ...guard }, headers);
+      return session.post("/api/v1/messages", { chat_id: id, message: body, mentions: [...ids], ...(queue ? { queue: true } : {}), ...guard }, headers);
     };
     const posted = encrypted ? await sendWithFreshKeys(members, post) : await post(members);
-    return { sent: true, message_id: String(posted?.id ?? posted?.message_id ?? ""), chat_id: id, chat_name: desc.name };
+    return { sent: true, message_id: String(posted?.id ?? posted?.message_id ?? ""), chat_id: id, chat_name: desc.name, ...(posted?.queued_for ? { queued_for: posted.queued_for } : {}) };
+  }
+
+  // ---------- queue and stop ----------
+
+  const plainId = (value, what) => {
+    const id = String(value ?? "").trim();
+    if (!PLAIN_ID_RE.test(id)) throw new Error(`${what} must be a plain Salt id (a uuid or an integer).`);
+    return id;
+  };
+
+  async function queueTool(args) {
+    await session.ensureUnlocked();
+    const id = await resolveChatId(args);
+    const queue = await session.get(`/api/v1/chats/${encodeURIComponent(id)}/queue`);
+    const info = await chatInfo(id);
+    const named = (row) => {
+      const u = info.users.get(row.agent_id);
+      return { ...row, ...(u ? { name: displayName(u), handle: u.username ? `@${u.username}` : null } : {}) };
+    };
+    return { chat_id: id, chat_name: info.name, items: (queue?.items || []).map(named), working: (queue?.working || []).map(named) };
+  }
+
+  async function queueRemove({ message_id } = {}) {
+    if (readOnly) throw new Error("Removing is off (salt-mcp was started with --read-only).");
+    const id = plainId(message_id, "message_id");
+    await session.delete(`/api/v1/messages/${encodeURIComponent(id)}/queue`);
+    return { removed: true, message_id: id };
+  }
+
+  async function queueSendNow({ message_id } = {}) {
+    if (readOnly) throw new Error("Sending is off (salt-mcp was started with --read-only).");
+    const id = plainId(message_id, "message_id");
+    await session.post(`/api/v1/messages/${encodeURIComponent(id)}/send_now`, {});
+    return { sent: true, message_id: id };
+  }
+
+  async function stopTurn({ chat_id, agent_id } = {}) {
+    if (readOnly) throw new Error("Stopping is off (salt-mcp was started with --read-only).");
+    const chatId = plainId(chat_id, "chat_id");
+    const agentId = plainId(agent_id, "agent_id");
+    await session.post(`/api/v1/chats/${encodeURIComponent(chatId)}/turns/${encodeURIComponent(agentId)}/stop`, {});
+    return { stopped: true, chat_id: chatId, agent_id: agentId };
   }
 
   async function tap({ card_id, action_id, values } = {}) {
@@ -956,7 +1052,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     return { watching: await live.watch(id, args.on ?? true) };
   }
 
-  const tools = [...READ_TOOLS, ...LIVE_TOOLS, ...(readOnly ? [] : [SEND_TOOL, TAP_TOOL])];
+  const tools = [...READ_TOOLS, ...LIVE_TOOLS, ...(readOnly ? [] : [SEND_TOOL, TAP_TOOL, ...QUEUE_TOOLS])];
 
   async function run(name, args) {
     switch (name) {
@@ -983,6 +1079,14 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
         return workTool(args);
       case "salt_me_live_status":
         return live.status();
+      case "salt_me_queue":
+        return queueTool(args);
+      case "salt_me_queue_remove":
+        return queueRemove(args);
+      case "salt_me_queue_send_now":
+        return queueSendNow(args);
+      case "salt_me_stop_turn":
+        return stopTurn(args);
       case SEND_TOOL.name:
         return send(args);
       case TAP_TOOL.name:

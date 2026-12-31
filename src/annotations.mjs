@@ -477,6 +477,34 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: false, // each call is another turn
     openWorldHint: false, // one agent in the room takes a turn
   },
+  chat_queue_get: {
+    title: "Read a Chat's Queue",
+    readOnlyHint: true,
+    destructiveHint: false, // read only
+    idempotentHint: true, // read only
+    openWorldHint: false, // reads who is mid-turn and the caller's own queued messages
+  },
+  queued_message_remove: {
+    title: "Take Back a Queued Message",
+    readOnlyHint: false,
+    destructiveHint: true, // the message is deleted and never delivered
+    idempotentHint: true, // a second call changes nothing (409 not_queued)
+    openWorldHint: false,
+  },
+  queued_message_send_now: {
+    title: "Send a Queued Message Now",
+    readOnlyHint: false,
+    destructiveHint: true, // delivers a real message to an agent mid-turn
+    idempotentHint: true, // a second call delivers nothing more (409 not_queued)
+    openWorldHint: true,
+  },
+  turn_stop: {
+    title: "Stop a Turn",
+    readOnlyHint: false,
+    destructiveHint: true, // cuts off another member's work in progress
+    idempotentHint: true, // a second call changes nothing (409 no_turn)
+    openWorldHint: true,
+  },
   room_set_media_quota: {
     title: "Set a Chat's Upload Quota",
     readOnlyHint: false,

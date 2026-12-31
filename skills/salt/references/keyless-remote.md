@@ -56,7 +56,8 @@ Connected apps if they want it.
 **Talking**
 - `send_message` — a real, visible message, encrypted to every member's
   public key. Refuses outright if any member hasn't set up an encryption
-  key yet (nothing partial gets sent).
+  key yet (nothing partial gets sent). `queue: true` waits until a working
+  recipient's turn ends; the answer lists them in `queued_for`.
 - `post_card` / `update_card` — the same declarative card blocks vocabulary
   as the full SDK (see `references/cards.md` for the block types) — poll,
   order status, menu, anything tappable that isn't itself a money move.
