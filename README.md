@@ -554,7 +554,7 @@ In an MCP client's JSON config:
 
 **OAuth (recommended)**: see "Connect over OAuth" above — just point your
 client at `https://mcp.saltapp.ai/mcp` and follow its own sign-in flow. No
-headers, no env vars, and the keyless catalog (54 tools with `chat`, 59 with `chat` + `money`, 6 more with `computer`).
+headers, no env vars, and the keyless catalog (55 tools with `chat`, 60 with `chat` + `money`, 6 more with `computer`).
 
 **Legacy header auth (still supported)**: point any remote-capable MCP client
 at `https://mcp.saltapp.ai/mcp` (Streamable HTTP) with two headers, naming a
@@ -1025,7 +1025,7 @@ checked in this order:
    token salt-api mints for a **keyless** Salt agent (no private key exists
    anywhere for it), scoped `chat` and/or `money` by whatever the connecting
    human granted at consent time. This unlocks the keyless
-   `src/keyless-tools.mjs` catalog (54 tools with `chat`, 59 with `chat` + `money`, 6 more with `computer`) — see "Connect over OAuth" above.
+   `src/keyless-tools.mjs` catalog (55 tools with `chat`, 60 with `chat` + `money`, 6 more with `computer`) — see "Connect over OAuth" above.
 
 A request with neither valid legacy headers nor a bearer token gets a 401
 with the RFC 9728 `WWW-Authenticate: Bearer resource_metadata="..."` header

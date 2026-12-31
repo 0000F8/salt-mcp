@@ -53,7 +53,7 @@ npm run bundle # build the Claude Desktop bundle -> salt.mcpb (npx @anthropic-ai
 There is no `lint` script and no ESLint/Prettier config in this repo —
 verified against `package.json` and the repo root, don't invent one.
 
-`npm test` runs two files:
+`npm test` runs every `tests/*.test.mjs` file. Two that gate releases:
 
 - `tests/annotations.test.mjs` — builds the REAL action list from the
   installed `salt-agent-sdk` and fails if any tool is missing an entry in
@@ -61,20 +61,19 @@ verified against `package.json` and the repo root, don't invent one.
   or if a money/message/hand-off tool isn't `destructiveHint: true`. A new
   SDK action needs an annotation entry here before it can ship.
 - `tests/server-json.test.mjs` — validates `server.json` against the
-  vendored official schema (`schemas/server.schema.json`) and checks the
-  specific shape (npm package env vars, hosted remote's required secret
-  headers).
+  vendored official schema (`schemas/server.schema.json`) and checks its
+  specific shape (the hosted remote's headers, the package entries).
 
-Run the whole suite before every commit (349 tests on `feat/as-me`, about
-30 seconds).
+Run the whole suite before every commit (554 tests, about a minute).
 
-**`salt-agent-sdk` comes from npm** (`^0.29.0`), so a
-plain `npm install` works on a clean checkout. To try unpublished SDK work,
-`npm install ../salt-agent-sdk` temporarily, but **never commit the result**:
-it rewrites `package.json` and leaves a `"link": true` entry in
+**`salt-agent-sdk` comes from npm** (`^0.47.0`), so a
+plain `npm install` works on a clean checkout. The queue and stop actions are
+not in 0.47.0; they need the SDK commit named in `sdk.ref`. To try unpublished
+SDK work, `npm install ../salt-agent-sdk` temporarily, but **never commit the
+result**: it rewrites `package.json` and leaves a `"link": true` entry in
 `package-lock.json`, which breaks `npm ci` in CI and Docker (0.3.0 had to undo
 exactly that). Restore both files before committing. A new SDK feature reaches
-this repo by publishing the SDK first, then bumping the range here.
+npm installs by publishing the SDK first, then bumping the range here.
 
 ## Layout
 
@@ -89,7 +88,7 @@ this repo by publishing the SDK first, then bumping the range here.
   `Accept`), and any unmatched path is `404 {error:"not_found",
   code:"not_found", message, docs_url}` (a page when the caller prefers
   `text/html`). Static; never calls salt-api.
-- `src/room-tools.mjs` — the four open-room tools (not SDK actions), shared
+- `src/room-tools.mjs` — the six open-room tools (not SDK actions), shared
   verbatim by both servers.
 - `skills/salt/SKILL.md` — the Agent Skill teaching an agent how to *use*
   these tools well (delegate vs. consult vs. hand off, card blocks, the
@@ -128,41 +127,50 @@ this repo by publishing the SDK first, then bumping the range here.
 - **`--as-me` (`src/me-*.mjs`) is the owner's own chats, locally, as the
   owner -- a different identity from everything above.** `index.mjs` branches to
   `src/me-cli.mjs` on `--as-me` before any agent env is read. Layers:
+  `me-link.mjs` (the default sign-in: link the computer from the phone),
   `me-crypto.mjs` (ports of salt-fe `passwordDerivation.js`, `walletVault.js`,
   `messageKey.js`, `encrypt.jsx`, `attachments.js`), `me-markers.mjs` (port of
   `messages.jsx`' wire-marker stripping), `me-secrets.mjs` (the hidden password
-  dialog, the Send dialog), `me-session.mjs` (sign in once, lazy unlock, 401
-  re-sign-in, failure memory, sign-out), `me-tools.mjs` (the `salt_me_*` tools),
-  `me-cli.mjs` (server, host/TLS checks, exit sign-out). Rules that bite:
-  - **Store nothing.** No Keychain item, no file, no cache. A Keychain item
-    made by `security` is readable without a prompt by any process of the user
-    (an AI with a shell, steered by a chat message, included) and the login
-    password also opens the wallets DEK. The password is asked for in a hidden
-    dialog on the first tool call, lives in `unlock()` only, and is dropped.
-    Do not add a "remember" option without a design that survives that.
+  dialog, `--password` only), `me-session.mjs` (link or sign in, lazy unlock,
+  failure memory, sign-out), `me-tools.mjs` (the `salt_me_*` tools),
+  `me-live.mjs` (the live socket), `me-work.mjs` (agents' background work),
+  `me-cli.mjs` (server, host/TLS checks, `--unlink`, `--tap`, exit sign-out).
+  Rules that bite:
+  - **The link stores a file, the password path stores nothing.** A link keeps
+    a linked-device token and the sealed messages key in
+    `~/Library/Application Support/salt-mcp/link-<host>.json` (0600), with the
+    device private key in the login Keychain (in the file off macOS); a program
+    running as the owner can read both. With `--password` (or
+    `SALT_ME_PASSWORD_CMD`) nothing is written: a Keychain item would be
+    readable by an AI with a shell, and the login password also opens the
+    wallets. Do not add a "remember my password" option.
   - **Read tools only call `session.get` / `getBytes`** (no mark_read, typing or
     any side effect; a test records every request). The wallets DEK is never
     unwrapped.
-  - `salt_me_send` exists only with `--allow-send` and sends only after the
-    injected `confirmSend` dialog returns true. The dialog text is built from
-    server-verified facts (member list, count, open room) with names cleaned of
-    control/format characters; the message must have no control, direction or
-    zero-width characters and fit (1000 chars, 20 lines), so what is shown is
-    byte-identical to what is encrypted.
+  - The tools that change something (`salt_me_send`, `salt_me_tap`,
+    `salt_me_queue_remove`, `salt_me_queue_send_now`, `salt_me_stop_turn`) act
+    at once, with no per-action approval, and are absent with `--read-only`.
+    `--allow-send` is accepted and does nothing. Sent text must have no control,
+    direction or zero-width characters.
+  - A linked computer can only call what salt-api's `LINKED_DEVICE_ALLOWLIST`
+    names; a new route a tool calls needs an entry there.
   - Dialog text reaches osascript on **stdin** as an escaped string literal
     (`appleScriptString`), never as an argument; everything else external is
     `execFile` with an argument array.
   - Every decrypted message text returned to the AI is prefixed with
     `DATA_LABEL`; a new tool that returns decrypted text must do the same and say
     so in its description.
-  - No secret in a log, error or tool result (a test scans). Sign in once per
-    failure window (Rack::Attack: 5 per 20 s) and sign out on exit.
+  - No secret in a log, error or tool result (a test scans). With `--password`,
+    sign in once per failure window (Rack::Attack: 5 per 20 s) and sign out on
+    exit.
   - Refuse to start with `NODE_TLS_REJECT_UNAUTHORIZED=0` or
     `NODE_EXTRA_CA_CERTS` unless HOST is local.
+  - The live tools (`salt_me_wait`, `salt_me_watch`) need Node 22 or newer
+    (built-in WebSocket).
   When salt-fe's `stripWireMarkers`, vault wrap AAD strings or attachment format
   change, change the port and its test vectors in the same commit. Known
-  AI-first gap, on purpose: the unlock needs the owner at a hidden dialog,
-  because the owner's AI must never see the password. Tests use
+  AI-first gap, on purpose: linking needs the owner's phone (or, with
+  `--password`, the owner at a hidden dialog). Tests use
   `tests/me-fixtures.mjs` (a fake Salt with a real vault and real PGP).
 - **A card tool waits on its OWN card, never the shared outbox.** The
   socket-mode outbox (`GET /api/v1/agent/updates`) has exactly ONE
@@ -224,12 +232,13 @@ this repo by publishing the SDK first, then bumping the range here.
 
 ## Publishing
 
-- **npm**: `salt-mcp` 0.3.0 was published 2026-10-19 from the owner's
-  machine with the vault token (`python3 ../salt-deploy/scripts/vault.py
-  with-secret --env NODE_AUTH_TOKEN npm token -- npm publish --access public`;
-  never print the token). `salt-agent-sdk` must already be on npm at the range
-  `package.json` names. `.github/workflows/publish.yml` (tag push, provenance)
-  is the intended path once Trusted Publishing is set up on npmjs.com.
+- **npm**: the latest published `salt-mcp` is 0.8.0 (2026-12-25);
+  `package.json` is at 0.9.0, not yet published. To publish by hand, use the
+  vault token (`python3 ../salt-deploy/scripts/vault.py with-secret --env
+  NODE_AUTH_TOKEN npm token -- npm publish --access public`; never print the
+  token). `salt-agent-sdk` must already be on npm at the range `package.json`
+  names. `.github/workflows/publish.yml` (tag push, provenance) is the intended
+  path once Trusted Publishing is set up on npmjs.com.
 - `ghcr.io/0000f8/salt-mcp` — a public, multi-arch container built by
   `.github/workflows/image.yml` on every GitHub release.
 - `salt.mcpb` — the Claude Desktop bundle, built with `npm run bundle`
