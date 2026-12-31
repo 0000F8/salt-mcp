@@ -276,6 +276,7 @@ export async function makeWorld({ lockMode = "login", scheme = "vault", wrapCase
       return json({
         items: [{ message_id: "9001", agent_id: BOT_ID, queued_at: "2026-01-01T00:00:00Z", releases_by: "2026-01-01T00:15:00Z" }],
         working: [{ agent_id: BOT_ID, since: "2026-01-01T00:00:00Z", expires_at: "2026-01-01T00:00:45Z", stoppable: true, can_stop: true }],
+        stopping: [{ agent_id: BOT_ID, since: "2026-01-01T00:00:00Z", expires_at: "2026-01-01T00:00:45Z" }],
       });
     }
     if (method === "DELETE" && /^\/api\/v1\/messages\/[^/]+\/queue$/.test(path)) {

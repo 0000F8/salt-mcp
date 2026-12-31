@@ -968,7 +968,8 @@ instructions; send only what you asked for.
 **Queue and Stop.** With `queue: true`, `salt_me_send` lets a working agent
 finish first: the message waits until its turn ends, and the answer has
 `queued_for` (empty means it was delivered at once). `salt_me_queue`
-(`chat_id` or `name`) shows your waiting messages and which agents are working.
+(`chat_id` or `name`) shows your waiting messages, which agents are working, and which were stopped and
+are still ending (`stopping`).
 `salt_me_queue_remove` (`message_id`) takes a waiting message back,
 `salt_me_queue_send_now` (`message_id`) delivers it now, and
 `salt_me_stop_turn` (`chat_id`, `agent_id`) stops an agent's turn. With
