@@ -141,7 +141,7 @@ const READ_TOOLS = [
     name: "salt_me_queue",
     title: "My queued Salt messages",
     description:
-      "Shows, for one chat (chat_id or name): items, the owner's own messages still waiting for an agent's turn to end; and working, who is in a turn now and whether the owner can stop it (can_stop). " +
+      "Shows, for one chat (chat_id or name): items, the owner's own messages still waiting for an agent's turn to end; working, who is in a turn now and whether the owner can stop it (can_stop); and stopping, whose turn was stopped and is still ending (nothing waits for them, and there is nothing left to stop). " +
       "Use message_id with salt_me_queue_remove or salt_me_queue_send_now, and agent_id with salt_me_stop_turn.",
     inputSchema: {
       type: "object",
@@ -296,7 +296,7 @@ const QUEUE_TOOLS = [
   {
     name: "salt_me_stop_turn",
     title: "Stop an agent's turn in a Salt chat",
-    description: "Stops one agent's current turn in a chat, as the owner. Only that turn ends; wakes and other messages are untouched, and queued messages are delivered. Get agent_id from salt_me_queue. Only when the owner asked.",
+    description: "Stops one agent's current turn in a chat, as the owner. Only that turn ends; wakes and other messages are untouched, and queued messages are delivered. The agent then shows under stopping in salt_me_queue until it has really ended. Get agent_id from salt_me_queue. Only when the owner asked.",
     inputSchema: {
       type: "object",
       properties: { chat_id: ID_PROP, agent_id: { type: "string", description: "The working agent's id (working[].agent_id from salt_me_queue)." } },
@@ -754,7 +754,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
       const u = info.users.get(row.agent_id);
       return { ...row, ...(u ? { name: displayName(u), handle: u.username ? `@${u.username}` : null } : {}) };
     };
-    return { chat_id: id, chat_name: info.name, items: (queue?.items || []).map(named), working: (queue?.working || []).map(named) };
+    return { chat_id: id, chat_name: info.name, items: (queue?.items || []).map(named), working: (queue?.working || []).map(named), stopping: (queue?.stopping || []).map(named) };
   }
 
   async function queueRemove({ message_id } = {}) {

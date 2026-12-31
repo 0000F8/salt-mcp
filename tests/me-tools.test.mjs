@@ -632,6 +632,8 @@ test("queue and stop tools call the person-side routes", async () => {
   assert.equal(q.items[0].message_id, "9001");
   assert.equal(q.working[0].agent_id, BOT_ID);
   assert.equal(typeof q.working[0].name, "string");
+  assert.equal(q.stopping[0].agent_id, BOT_ID);
+  assert.equal(q.stopping[0].name, q.working[0].name);
   assert.deepEqual(await h.callTool("salt_me_queue_remove", { message_id: "9001" }), { removed: true, message_id: "9001" });
   await assert.rejects(h.callTool("salt_me_queue_remove", { message_id: "9002" }), /isn't queued/);
   assert.deepEqual(await h.callTool("salt_me_queue_send_now", { message_id: "9001" }), { sent: true, message_id: "9001" });
