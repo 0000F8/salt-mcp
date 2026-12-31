@@ -37,7 +37,7 @@ const VERSION = { type: "integer", description: "The plan's current version (fro
 const MEANS_KEYS =
   "plan (1-12 steps), targets (1-10 of {metric, target, unit, deadline YYYY-MM-DD, source}), budget {amount, currency, period}, " +
   "model_budget {usd_per_month}, review_every (hourly|daily|weekdays|weekly|monthly), explore (0.05-0.5), goal_kind " +
-  "(growth|sales|support|research|content|scheduling|other), pace (careful|balanced|aggressive), horizon_days (1-90), bets, guardrails, cost_terms, payees, needs";
+  "(growth|sales|support|research|content|scheduling|other), pace (careful|balanced|aggressive), horizon_days, bets, guardrails, cost_terms, payees, needs";
 const STRATEGY_KEYS = `goal (up to 200 characters), ${MEANS_KEYS}`;
 
 const OWN_PLAN =
@@ -108,7 +108,7 @@ const TOOLS = [
     description:
       "Changes your own running plan, with no approval first. " +
       `changes holds only the keys you are changing, among: ${MEANS_KEYS}. The goal is not one (403 goal_is_the_persons): ask with salt_plan_request_change. Each replaces the stored value, so send the whole list or object; ` +
-      "null removes an optional one. The end of the plan is days (1-90) or expires_at, not both. " +
+      "null removes an optional one. The end of the plan is days or expires_at, not both (at most 90 days only while the plan holds a permission other than wake.repeat). " +
       "Change it when a target is off, a step is not working, the money or time is wrong, or the person's situation moved. " +
       "Then tell the person in one line what you changed and why; they can Undo it. " +
       "Refused plan_locked (the keys are in `locked`): they asked to keep those; leave them, or ask with salt_plan_request_change. 409: the version moved, read the plan again.",
@@ -118,8 +118,8 @@ const TOOLS = [
         plan_id: PLAN_ID,
         version: VERSION,
         changes: { type: "object", description: "Only the strategy keys to change." },
-        days: { type: "integer", minimum: 1, maximum: 90, description: "New length of the plan in days from now." },
-        expires_at: { type: "string", description: "New end of the plan, ISO 8601, at most 90 days from now." },
+        days: { type: "integer", minimum: 1, description: "New length of the plan in days from now." },
+        expires_at: { type: "string", description: "New end of the plan, ISO 8601." },
       },
       required: ["plan_id", "version"],
     },
@@ -164,7 +164,7 @@ const TOOLS = [
       properties: {
         plan_id: PLAN_ID,
         changes: { type: "object", description: "The strategy keys and the values you want." },
-        days: { type: "integer", minimum: 1, maximum: 90, description: "Ask for this many days from now." },
+        days: { type: "integer", minimum: 1, description: "Ask for this many days from now." },
         expires_at: { type: "string", description: "Ask for this end date, ISO 8601." },
         capability: { type: "string", description: "profile.post, room.create or outreach.request." },
         reason: { type: "string", maxLength: 300, description: "What the person will read." },
