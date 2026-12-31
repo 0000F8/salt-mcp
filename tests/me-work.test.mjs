@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseWorkReport, collectReports, backgroundSections, backgroundBoard, STALE_AFTER_MS } from "../src/me-work.mjs";
+import { parseWorkReport, collectReports, commitmentsOf, backgroundSections, backgroundBoard, planBehind, STALE_AFTER_MS } from "../src/me-work.mjs";
 import { createMeHandlers, DATA_LABEL } from "../src/me-tools.mjs";
 import { cleanMessageText } from "../src/me-markers.mjs";
 
@@ -230,4 +230,95 @@ test("board: headline and subline use words up to ten, digits after", () => {
   const done = (i) => rep(`d${i}`, "done", `Done ${i}`, now - (i + 1) * 60000);
   assert.equal(boardOf([...runs(1), sched(0), sched(1), sched(2), done(0), done(1)], now).subline, "Three coming up, the next at 16:30. Two finished today.");
   assert.equal(boardOf([sched(0)], now).subline, "Sched 0 is next, at 16:30.");
+});
+
+// Salt 0.295.0: item counts, commitments and plans on the board.
+test("parity: the progress line reads into counts and names; prose stays detail", () => {
+  const r = parseWorkReport('[[SALT-WORK id=w status=running step=2/3]]\nShots\nprogress: {"step":2,"of":3,"step_names":["A","B","C"]}\nRendering');
+  assert.deepEqual(r.progress, { step: 3, of: 3, done: 2 });
+  assert.deepEqual(r.stepNames, ["A", "B", "C"]);
+  assert.equal(r.detail, "Rendering");
+  assert.equal(parseWorkReport("[[SALT-WORK id=w status=running]]\nx\nprogress: halfway there").detail, "progress: halfway there");
+  assert.equal(cleanMessageText('[[SALT-WORK id=w status=running]]\nShots\nprogress: {"step":0,"of":3}'), "Shots");
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  const b = boardOf([{ id: "1", laneId: "L", at: now - 1000, work: r, withName: "Bot" }], now);
+  assert.equal(b.now[0].time.sub, "2 of 3 done");
+});
+
+const lane = (id, at, text, laneId = "L") => ({ id, laneId, at, work: parseWorkReport(text, { plans: true }), withName: "Bot" });
+const commitmentsText = (rows) => `[[SALT-WORK id=commitments status=running kind=task]]\nCommitments\ncommitments: ${JSON.stringify(rows)}`;
+
+test("commitments are their own list, never a job; the newest report replaces; a waiting row is the same thing", () => {
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  const items = [
+    lane("1", now - 9000, commitmentsText([{ id: "gone", what: "Old", state: "armed" }])),
+    lane("2", now - 5000, commitmentsText([{ id: "c1", strategy_id: "s1", what: "Check the rooms", state: "waiting" }, { id: "c2", what: "Send it", state: "armed", due: "2026-12-31T18:00:00Z" }])),
+    lane("3", now - 4000, "[[SALT-WORK id=c1 status=waiting]]\nCheck the rooms\nneeds: Say yes"),
+  ];
+  const list = commitmentsOf(items);
+  assert.deepEqual(list.map((c) => [c.id, c.rowStatus, c.needs]), [["c1", "waiting", "Say yes"], ["c2", null, ""]]);
+  assert.deepEqual(collectReports(items).map((r) => r.id), ["c1"]);
+  assert.equal(commitmentsOf([...items, lane("4", now, commitmentsText([]))]).length, 0);
+});
+
+const plan = (id, status, strategy, at, markerStatus = status) =>
+  lane(id, at, `[[SALT-WORK id=${id} status=${markerStatus} kind=strategy]]\nPlan\nstrategy: ${JSON.stringify({ strategy_id: id, status, goal: `Goal ${id}`, ...strategy })}`);
+const members = (actual, extra = {}) => ({ targets: [{ metric: "Members", actual, target: 100, baseline: 0, deadline: "2027-01-10", ...extra }] });
+
+test("plans are read only for the board, never as jobs", () => {
+  const text = `[[SALT-WORK id=p status=attempting kind=strategy]]\nPlan\nstrategy: {"goal":"g","status":"attempting"}`;
+  assert.equal(parseWorkReport(text), null);
+  assert.equal(parseWorkReport(text, { plans: true }).strategy.goal, "g");
+});
+
+test("board: a plan that worked is in earlier, others that ended in triedPlans, behind jobs lead now", () => {
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  const started = { started_at: "2026-12-01T00:00:00Z" };
+  const items = [
+    plan("won", "succeeded", { ...members(100) }, now - 3600000),
+    plan("dropped", "abandoned", { why: "Too slow" }, now - 7200000),
+    plan("slow", "attempting", { ...started, ...members(5) }, now - 60000),
+    plan("fine", "attempting", { ...started, ...members(90), plan: ["Write", { id: "m2", name: "Ask partners", state: "waiting", due: "2027-01-04" }] }, now - 1000),
+    plan("asks", "attempting", { steps: [{ id: "s", name: "Say yes", state: "waiting", waiting: { on: "human", text: "Say yes to the room" } }] }, now - 2000),
+    lane("j", now - 500, "[[SALT-WORK id=j status=running]]\nA job"),
+  ];
+  const b = boardOf(items, now);
+  assert.deepEqual(b.now.map((x) => [x.title, x.behind]), [["Goal slow", true], ["A job", false], ["Goal fine", false]]);
+  assert.deepEqual(b.heldUp.map((x) => [x.title, x.state, x.line.text]), [["Goal asks", "needs_you", "Say yes to the room"]]);
+  assert.deepEqual(b.earlier.flatMap((g) => g.jobs).map((x) => [x.title, x.state]), [["Goal won", "done"]]);
+  assert.deepEqual(b.triedPlans.map((x) => [x.title, x.line.text]), [["Goal dropped", "Dropped \u00b7 Too slow"]]);
+  assert.deepEqual(b.now[2].milestones, [{ name: "Write", state: null, due: null }, { name: "Ask partners", state: "waiting", due: "2027-01-04" }]);
+});
+
+test("behind follows the reported status first, and a band by its edges", () => {
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  const s = (targets) => parseWorkReport(`[[SALT-WORK id=p status=attempting kind=strategy]]\nP\nstrategy: ${JSON.stringify({ targets })}`, { plans: true }).strategy;
+  assert.equal(planBehind(s([{ metric: "m", actual: 50, target: 100, status: "behind" }]), now), true);
+  assert.equal(planBehind(s([{ metric: "m", actual: 50, target: 100, status: "on_track" }]), now), false);
+  assert.equal(planBehind(s([{ metric: "m", actual: 9, band: { low: 1, high: 5 } }]), now), true);
+});
+
+test("salt_me_work returns commitments, step names and plans, every agent-written word labelled", async () => {
+  const sent = (text, n) => lm(n, text, { created_at: new Date(Date.now() - (10 - n) * 1000).toISOString() });
+  const pages = {
+    "/api/v1/chats/101": { session: { id: "101", users: [{ id: ME }], sidechains: [{ id: "202", kind: "advisor", with: AGENT }] }, messages: [] },
+    "/api/v1/chats/202": {
+      session: { id: "202", users: [{ id: ME }, AGENT] },
+      messages: [
+        sent(commitmentsText([{ id: "c1", strategy_id: "p1", what: "Check the rooms", state: "acting" }]), 1),
+        sent('[[SALT-WORK id=w1 status=running]]\nShots\nprogress: {"step":1,"of":2,"step_names":["A","B"]}', 2),
+        sent('[[SALT-WORK id=p1 status=attempting kind=strategy]]\nPlan\nstrategy: {"strategy_id":"p1","status":"attempting","goal":"Grow","plan":["Write"]}', 3),
+      ],
+    },
+  };
+  const h = createMeHandlers({ session: fakeSession(pages), host: "https://salt.test" });
+  const res = await h.callTool("salt_me_work", { chat_id: "101" });
+  assert.deepEqual(res.commitments.map((c) => [c.id, c.what, c.state]), [["c1", D("Check the rooms"), "acting"]]);
+  assert.deepEqual(res.in_progress.map((r) => [r.id, r.step_names]), [["w1", [D("A"), D("B")]]]);
+  const grow = res.board.now.find((j) => j.kind === "plan");
+  assert.equal(grow.title, D("Grow"));
+  assert.equal(grow.line.text, D("Check the rooms"));
+  assert.deepEqual(grow.milestones, [{ name: D("Write"), state: null, due: null }]);
+  assert.deepEqual(res.board.tried_plans, []);
+  assert.ok(!JSON.stringify(res).includes("commitments: ["), "no raw data line");
 });

@@ -21,7 +21,7 @@ import { toolResult } from "./tool-result.mjs";
 import { cleanMessageText, previewText } from "./me-markers.mjs";
 import { buildGuard, guardBody, sendWithFreshKeys } from "./send-guard.mjs";
 import { createLive } from "./me-live.mjs";
-import { parseWorkReport, backgroundSections, backgroundBoard, STALE_AFTER_MS } from "./me-work.mjs";
+import { parseWorkReport, backgroundSections, backgroundBoard, commitmentsOf, COMMITMENTS_ID, STALE_AFTER_MS } from "./me-work.mjs";
 import { encryptForKeys, decryptAttachmentBytes, ENCRYPTED_PLACEHOLDER, MAX_ATTACHMENT_BYTES } from "./me-crypto.mjs";
 
 const PLAIN_ID_RE = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9]+)$/;
@@ -183,10 +183,12 @@ const LIVE_TOOLS = [
     title: "Agents' background work in a Salt chat",
     description:
       "Shows what agents are doing in the background for the owner in one chat (chat_id or name), exactly as Salt's Background panel does: scheduled, in_progress " +
-      "(with stale = no update for 10 minutes), waiting (work that needs the owner, or a question) and done (finished within 24 hours; include_done false leaves it out). " +
+      "(with stale = no update for 10 minutes), waiting (work that needs the owner, or a question) and done (finished within 24 hours; include_done false leaves it out). commitments lists what agents have promised to do " +
+      "(id, strategy_id, what, state armed|acting|waiting|done|released, due, needs, detail, started_at, ended_at; row_status when the promise also has its own row under the same id). " +
       "Each item has id, status, title, detail, agent, kind, started_at, updated_at, lane_id and how many reports it took. " +
       "`board` is the same work in the four lanes the Background panel draws: held_up (needs you or waiting, then gone quiet), now, coming_up (soonest first) and earlier (grouped by day, newest first), " +
-      "with the panel's headline and subline sentences; each job has state, line {label, text}, last, time {main, sub} in the panel's words, progress, started_at, updated_at and step counts. " +
+      "with the panel's headline and subline sentences. Goal plans sit in the same lanes (kind plan, with milestones and plan_steps; one that worked is in earlier, others that ended are in tried_plans), " +
+      "and now lists what is behind first (behind: true). Each job has state, line {label, text}, last, time {main, sub} in the panel's words, progress, started_at, updated_at and step counts. " +
       `Reads the chat's private lanes, decrypted on this computer. ${DATA_NOTE}`,
     inputSchema: {
       type: "object",
@@ -796,6 +798,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     if (r.needs) out.needs = wrapData(r.needs);
     if (r.steps) out.steps = r.steps.map((s) => wrapData(s));
     if (r.transferId) out.transfer_id = r.transferId;
+    if (r.stepNames) out.step_names = r.stepNames.map((n) => wrapData(n));
     return out;
   };
 
@@ -818,7 +821,30 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     ...(j.due ? { due: j.due } : {}),
     ...(j.repeat ? { repeat: j.repeat } : {}),
     lane_id: j.laneId,
-    steps: j.steps,
+    ...(j.steps ? { steps: j.steps } : {}),
+    ...(j.stepNames ? { step_names: j.stepNames.map((n) => wrapData(n)) } : {}),
+    ...(j.behind ? { behind: true } : {}),
+    ...(j.kind === "plan"
+      ? {
+          milestones: j.milestones.map((m) => ({ ...m, name: wrapData(m.name) })),
+          plan_steps: j.planSteps.map((s) => ({ text: wrapData(s.text), state: s.state, due: s.due, ...(s.waitingOn ? { waiting_on: wrapData(s.waitingOn) } : {}) })),
+        }
+      : {}),
+  });
+
+  const shapeCommitment = (c) => ({
+    id: c.id,
+    strategy_id: c.strategyId || null,
+    what: wrapData(c.what),
+    state: c.state,
+    due: c.due,
+    needs: c.needs ? wrapData(c.needs) : null,
+    detail: c.detail ? wrapData(c.detail) : null,
+    started_at: c.startedAt,
+    ended_at: c.endedAt,
+    agent: { name: c.agentName },
+    lane_id: c.laneId,
+    ...(c.rowStatus ? { row_status: c.rowStatus } : {}),
   });
 
   const shapeBoard = (board) => {
@@ -830,6 +856,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
       now: board.now.map(shapeBoardJob),
       coming_up: board.comingUp.map(shapeBoardJob),
       earlier: board.earlier.map((g) => ({ day: g.day, date: g.date, jobs: g.jobs.map(shapeBoardJob) })),
+      tried_plans: board.triedPlans.map(shapeBoardJob),
       empty: board.empty,
     };
   };
@@ -849,7 +876,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
         if (m.event_type || (meId() && (m.created_by === meId() || m.user?.id === meId()))) continue;
         // The web reads work on AGENT lanes only: a person's forged report is not work.
         if ((m.user || laneUsers.get(m.created_by))?.account_type !== "Agent") continue;
-        const report = parseWorkReport(await rawBodyOf(m).catch(() => null));
+        const report = parseWorkReport(await rawBodyOf(m).catch(() => null), { plans: true });
         if (!report) continue;
         found++;
         items.push({ id: String(m.id ?? m.message_id), laneId, at: Date.parse(m.created_at || 0) || messageTime(m), work: report, withName, isOwn: false });
@@ -882,6 +909,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
       in_progress: sections.running.map((r) => shapeWork(r, now)),
       waiting: sections.waiting.map((r) => shapeWork(r, now)),
       done: sections.done.map((r) => shapeWork(r, now)),
+      commitments: commitmentsOf(items).map(shapeCommitment),
       lanes_read: lanes.length,
       board: shapeBoard(backgroundBoard({ sections, now })),
     };
@@ -901,7 +929,8 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
   async function decodeWork(msg) {
     if (msg.event_type) return null;
     const report = parseWorkReport(await rawBodyOf(msg).catch(() => null));
-    if (!report) return null;
+    // The promises list is not a job; a waiting promise posts its own report, which is pushed like any other.
+    if (!report || report.id === COMMITMENTS_ID) return null;
     const me = meId();
     const mine = Boolean(me && (msg.created_by === me || msg.user?.id === me));
     const lane = await chatInfo(String(msg.chat_id)).catch(() => null);
