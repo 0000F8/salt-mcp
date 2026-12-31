@@ -16,7 +16,7 @@ function recorder(answer = { ok: true }) {
 }
 
 test("six plan tools, annotated, and the hosted catalog has them all", () => {
-  assert.equal(PLAN_TOOL_NAMES.size, 6);
+  assert.equal(PLAN_TOOL_NAMES.size, 7);
   for (const tool of toPlanMcpTools()) assert.equal(tool.annotations.title, tool.title);
   for (const meta of PLAN_TOOL_METADATA) {
     for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) assert.equal(typeof meta.annotations[hint], "boolean", `${meta.name}.${hint}`);
@@ -64,6 +64,14 @@ test("a request can carry another goal or a locked change, with a new end date",
   await runPlanTool("salt_plan_request_change", { plan_id: P1, expires_at: "2027-01-01T00:00:00Z", reason: "r" }, { request });
   assert.deepEqual(calls[0].body, { reason: "r", strategy: { goal: "new" }, days: 10 });
   assert.deepEqual(calls[1].body, { reason: "r", strategy: {}, expires_at: "2027-01-01T00:00:00Z" });
+});
+
+test("progress_signal posts strategy_id and kind, nothing else", async () => {
+  const { calls, request } = recorder();
+  await runPlanTool("salt_plan_progress_signal", { plan_id: P1, strategy_id: "s1", kind: "commitment" }, { request });
+  assert.deepEqual(calls[0], { method: "POST", path: `/api/v1/mandates/${P1}/progress_signal`, body: { strategy_id: "s1", kind: "commitment" } });
+  await assert.rejects(runPlanTool("salt_plan_progress_signal", { plan_id: P1, kind: "step" }, { request }), /strategy_id is required/);
+  assert.equal(calls.length, 1);
 });
 
 test("bad input is refused before any call", async () => {

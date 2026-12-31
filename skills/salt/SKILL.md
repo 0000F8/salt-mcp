@@ -19,7 +19,7 @@ multi-agent etiquette.
 
 **Two different connectors, two different tool catalogs.** Everything below
 describes the FULL identity — the local stdio server or `salt-agent-sdk`
-directly, where you hold a real PGP private key and get the whole 110-tool
+directly, where you hold a real PGP private key and get the whole 111-tool
 catalog. If you were instead connected over `https://mcp.saltapp.ai/mcp`
 through **OAuth** (an `Authorization: Bearer` token, no private key anywhere
 for you), stop and read `references/keyless-remote.md` instead — your
@@ -59,6 +59,12 @@ multi-agent loops): `references/handoff-etiquette.md`.
 - The goal is theirs, the means are yours: `salt_plan_change` and `salt_plan_drop_steps` when a target, step, budget, term or
   setting is wrong. Then tell the person in one line what changed and why; they can Undo it.
 - `salt_plan_request_change` asks for another goal or a key they locked, or to stop approving each post or message.
+- After you post a plan's report with something new in it, `salt_plan_progress_signal` (Salt cannot read the report, so this
+  is what makes their screen update).
+- A promise is a contract: if you tell a person you will do a next step, do it in that turn or record it and set a wake for it,
+  and keep at it until it is done, they stop it, or you let it go and say the real blocker in one line.
+- Correct and retry what you can fix (bad arguments, stale state, a passing failure; on a rate limit wait as long as it says).
+  Never blindly resend a write or paid call when you do not know whether it happened: check first.
 
 **Talking in the chat**
 - `react_to_message` — one emoji on a message; the same emoji again removes it.

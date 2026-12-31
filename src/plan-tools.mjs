@@ -184,6 +184,25 @@ const TOOLS = [
       return req("POST", `/api/v1/mandates/${planId(i.plan_id)}/tune_requests`, body);
     },
   },
+  {
+    name: "salt_plan_progress_signal", title: "Say My Plan's Report Moved",
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    description:
+      "Tells Salt that your plan's work report holds something new, because Salt cannot read the report: the person's open screens then refetch. " +
+      "Call it after you post a report with a new reading, step, part or commitment. Only the agent running the plan may (403 grantee_only). " +
+      "It stores nothing and carries no values. strategy_id may be a part's. 422 not_a_plan, invalid_strategy_id or invalid_kind.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        plan_id: PLAN_ID,
+        strategy_id: { type: "string", maxLength: 64, description: "The strategy_id in your report (the plan's, or a part's)." },
+        kind: { type: "string", enum: ["reading", "step", "part", "commitment"], description: "What moved." },
+      },
+      required: ["plan_id", "strategy_id", "kind"],
+    },
+    run: (i, req) =>
+      req("POST", `/api/v1/mandates/${planId(i.plan_id)}/progress_signal`, { strategy_id: text(i.strategy_id, "strategy_id"), kind: text(i.kind, "kind") }),
+  },
 ];
 
 export const PLAN_TOOL_METADATA = TOOLS.map(({ run: _run, ...meta }) => meta);
