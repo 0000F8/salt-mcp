@@ -66,13 +66,17 @@ export const stripDisplayMarkers = (text) =>
       .replace(ORPHAN_PAGE_TOKEN_RE, "")
   );
 
+// A report read as words (not through salt_me_work) never shows its data lines (salt-fe work.js stripReportData).
+const REPORT_DATA_LINE_RE = /^\s*(where|needs|steps|progress|commitments|strategy|advantage|waiting|rules|my_state):[ \t]*[[{]/;
+const stripReportData = (text) => (WORK_MARKER_RE.test(text || "") ? text.split("\n").filter((line) => !REPORT_DATA_LINE_RE.test(line)).join("\n") : text);
+
 /**
  * What a reader (here, the owner's AI) should see for a decrypted message: every wire marker the website hides,
  * the hand-off briefing marker and its trailing session note, and the thinking block. Applied wire-first so a
  * delegation prefix does not shield a marker behind it.
  */
 export function cleanMessageText(text) {
-  return stripDisplayMarkers(stripWireMarkers(text)).replace(SESSION_NOTE_MARKER_RE, "").trim();
+  return stripDisplayMarkers(stripWireMarkers(stripReportData(text))).replace(SESSION_NOTE_MARKER_RE, "").trim();
 }
 
 const MD_FENCE_RE = /```[^\n]*\n?/g;

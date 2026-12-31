@@ -8,11 +8,16 @@
 //             remembers a failure for a while instead of retrying on every tool call.
 //   unlock    GET /api/v1/userkeys, and (for a vault key) GET /api/v1/vault; see me-crypto.mjs.
 //
+// LINK MODE (the default of --as-me, me-link.mjs): there is no sign-in. The stored `sld_` linked-device token is
+// the `Authorization: Bearer` of every call, the key is the one the phone sealed to this computer, and a 401 with
+// code device_unlinked deletes the link file and starts a new link. /auth/sign_in, /auth/sign_out and
+// /api/v1/vault are never called. The password path below is --password.
+//
 // Everything is lazy: nothing happens until the first tool call, which asks
 // the owner for the password (me-secrets.mjs). The raw password, the vault wrap
 // and the DEK exist only inside unlock(); the password reference is dropped when
 // it returns and what stays in memory is the signed-in token and the opened PGP
-// key. On exit signOut() revokes the token. Nothing in this file writes to disk,
+// key. On exit signOut() revokes the token. In password mode nothing in this file writes to disk (the link file is me-link.mjs's),
 // and no request, header or body is ever logged.
 
 import {
@@ -20,9 +25,11 @@ import {
   unwrapMessagesDek,
   readArmoredPrivateKey,
   openPrivateKey,
+  openRetiredPrivateKeys,
   createMessageDecryptor,
   MAX_ATTACHMENT_BYTES,
 } from "./me-crypto.mjs";
+import { LINK_FIRST, LinkError } from "./me-link.mjs";
 
 export const DEFAULT_HOST = "https://saltapp.ai";
 
@@ -48,11 +55,13 @@ const FAILURE_MEMORY_MS = 30000;
  * @param {{
  *   host?: string, email?: string, readEmail?: () => Promise<string>,
  *   readPassword: (kind: "login"|"vault") => Promise<string>,
- *   fetchImpl?: typeof fetch, now?: () => number, signInIterations?: number,
+ *   fetchImpl?: typeof fetch, now?: () => number, signInIterations?: number, linkClient?: ReturnType<typeof import('./me-link.mjs').createLinkClient>,
  * }} options
- * `signInIterations` exists for tests; production never passes it.
+ * `signInIterations` exists for tests; production never passes it. With a `linkClient` the session runs in LINK mode
+ * (the default sign-in of --as-me): the stored `sld_` token replaces the JWT for every call, nothing is signed in
+ * or out, and the key comes from the phone-sealed key; without one it is the password path (--password).
  */
-export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, readPassword, fetchImpl, now = () => Date.now(), signInIterations }) {
+export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, readPassword, fetchImpl, now = () => Date.now(), signInIterations, linkClient = null }) {
   const base = host.replace(/\/$/, "");
   const doFetch = fetchImpl ?? fetch;
 
@@ -65,6 +74,23 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
   let unlocking = null;
   let failure = null; // { error, at }
   let signInFlight = null;
+  const linkMode = Boolean(linkClient);
+
+  const linkPending = (started) => new MeError(started.opened ? LINK_FIRST : `${LINK_FIRST} If no page opened, open this address: ${started.url}`, { kind: "link_pending" });
+  const asMeError = (err) => (err instanceof LinkError ? new MeError(err.message, { status: err.status, kind: err.kind }) : err);
+
+  /** The link is gone (unlinked from the phone, or never made): forget it and start linking. Always throws. */
+  async function relink() {
+    await linkClient.remove();
+    token = null;
+    privateKey = null;
+    decryptText = null;
+    try {
+      throw linkPending(await linkClient.begin());
+    } catch (err) {
+      throw asMeError(err);
+    }
+  }
 
   async function send(method, path, { body, headers = {}, authed = true, as = "json" } = {}) {
     const init = {
@@ -111,6 +137,11 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
 
   /** One request as the owner. A 401 means the 30-day session ended: sign in again once and retry. */
   async function request(method, path, opts = {}) {
+    if (linkMode) {
+      const res = await send(method, path, opts);
+      if (res.status === 401 && (await res.clone().json().catch(() => null))?.code === "device_unlinked") await relink();
+      return res;
+    }
     if (!token) await ensureSignedIn();
     let res = await send(method, path, opts);
     if (res.status === 401 && !opts.retried) {
@@ -139,17 +170,35 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     return res.json();
   }
 
+  // A 409 pickup_required: the owner reset their chat key and this computer has not picked the new one up. Pick it up
+  // and send again, once.
+  async function pickupThenRetry(res) {
+    if (!linkMode || res.status !== 409 || (await res.clone().json().catch(() => null))?.code !== "pickup_required") return null;
+    const link = await loadLinked();
+    const status = await pickUpLinked(link);
+    if (status === "needs_relink") await relink();
+    if (status !== "picked_up") return null;
+    await openLinked((await linkClient.load()) ?? link);
+    return true;
+  }
+
   async function postJson(path, body, headers) {
-    const res = await request("POST", path, { body, headers });
+    let res = await request("POST", path, { body, headers });
+    if (await pickupThenRetry(res)) res = await request("POST", path, { body, headers });
     if (!res.ok) {
       let detail = "";
+      let refusal;
       try {
         const j = await res.json();
         if (typeof j?.error === "string") detail = `: ${j.error}`;
+        refusal = j;
       } catch {
         // no body worth showing
       }
-      throw new MeError(`Salt refused the message (${res.status})${detail}`, { status: res.status });
+      const err = new MeError(`Salt refused the message (${res.status})${detail}`, { status: res.status });
+      // The refusal's machine code and (for stale_recipient_keys) the current members, so a sender can re-encrypt once.
+      if (refusal && typeof refusal === "object") err.body = { code: refusal.code, members: refusal.members };
+      throw err;
     }
     return res.json();
   }
@@ -164,11 +213,61 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     return buf;
   }
 
+  // Link mode: the stored link, or a new one started (which asks the owner to scan it, so this throws).
+  // After the owner resets their chat key the phone re-seals the new keyring to this computer: it is picked up here
+  // (checked, stored, acknowledged) before the key is opened. A pickup that fails or is refused is not fatal: the held
+  // key still reads old history.
+  async function loadLinked() {
+    let link;
+    try {
+      link = await linkClient.load();
+    } catch (err) {
+      throw asMeError(err);
+    }
+    if (!link) await relink();
+    token = `Bearer ${link.token}`;
+    user = { id: link.user?.id ?? null, username: link.user?.handle ?? null, display_name: link.user?.name ?? null };
+    return link;
+  }
+
+  async function openLinked(link) {
+    let opened;
+    try {
+      opened = await linkClient.open(link);
+    } catch (err) {
+      if (err?.kind === "unlinked") await relink();
+      throw asMeError(err);
+    }
+    lockMode = "link";
+    privateKey = await openPrivateKey(opened.privateKey);
+    const retired = [];
+    for (const armored of opened.retiredPrivateKeys ?? []) retired.push(await openPrivateKey(armored).catch(() => null));
+    const ring = retired.filter(Boolean);
+    decryptText = createMessageDecryptor(ring.length ? [privateKey, ...ring] : privateKey);
+  }
+
+  async function pickUpLinked(link) {
+    try {
+      return (await linkClient.pickup(link)).status;
+    } catch (err) {
+      if (err?.kind === "unlinked") await relink();
+      return "error";
+    }
+  }
+
+  async function unlockLinked() {
+    const link = await loadLinked();
+    if ((await pickUpLinked(link)) === "needs_relink") await relink(); // the pending key expired: link again
+    await openLinked((await linkClient.load()) ?? link);
+  }
+
   async function unlock() {
+    if (linkMode) return unlockLinked();
     const { password } = await signIn();
     const userKeys = await getJson("/api/v1/userkeys");
     const userKey = Array.isArray(userKeys) ? userKeys[0] : userKeys;
     let armored;
+    let retiredKeys = [];
     if (userKey?.encrypted_private_key) {
       const vault = await getJson("/api/v1/vault");
       lockMode = vault?.lock_mode ?? null;
@@ -182,12 +281,14 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
         dek = await unwrapMessagesDek({ vault, vaultPassword: await readPassword("vault") });
       }
       armored = await readArmoredPrivateKey({ userKey, dek });
+      retiredKeys = await openRetiredPrivateKeys({ retired: userKey.retired, dek });
     } else {
       lockMode = "legacy";
       armored = await readArmoredPrivateKey({ userKey });
     }
     privateKey = await openPrivateKey(armored);
-    decryptText = createMessageDecryptor(privateKey);
+    // Active key first, then retired generations. Sending and encrypting still use the active key only.
+    decryptText = createMessageDecryptor(retiredKeys.length ? [privateKey, ...retiredKeys] : privateKey);
   }
 
   /** Signs in and unlocks on first use. Resolves once; a failure is remembered for a minute. */
@@ -203,7 +304,8 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
         privateKey = null;
         decryptText = null;
         const error = err instanceof MeError ? err : err?.declined ? new MeError(err.message, { kind: "declined" }) : new MeError(UNLOCK_FAILED, { kind: "unlock" });
-        failure = { error, at: now() };
+        // "Scan the code first" is not a failure to remember: the next call should look again at once.
+        if (error.kind !== "link_pending") failure = { error, at: now() };
         throw error;
       })
       .finally(() => {
@@ -218,7 +320,7 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     token = null;
     privateKey = null;
     decryptText = null;
-    if (!had) return;
+    if (!had || linkMode) return; // a link has no session to revoke: it is cancelled from the phone or with --unlink
     try {
       await doFetch(`${base}/auth/sign_out`, { method: "DELETE", headers: { Accept: "application/json", Authorization: had }, signal: AbortSignal.timeout(3000) });
     } catch {
@@ -232,6 +334,11 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     },
     signOut,
     ensureUnlocked,
+    /** In link mode: `Linked to Salt as @handle.` once, for the first tool result after a link; else null. */
+    takeLinkedNote: () => {
+      const j = linkMode ? linkClient.takeLinked() : null;
+      return j ? `Linked to Salt as @${j.handle}.` : null;
+    },
     /** Reads and writes sign in and unlock first, so a tool never reaches Salt without the key being ready. */
     get: async (path) => (await ensureUnlocked(), getJson(path)),
     getBytes: async (path, maxBytes) => (await ensureUnlocked(), getBytes(path, maxBytes)),
@@ -243,8 +350,20 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     get me() {
       return user;
     },
+    get host() {
+      return base;
+    },
+    /** What the live socket needs: the websocket address and the raw token (no "Bearer "), after sign-in/unlock. */
+    liveAuth: async () => {
+      await ensureUnlocked();
+      const raw = String(token || "").replace(/^Bearer\s+/i, "");
+      if (!raw) throw new MeError("Not signed in.", { kind: "sign_in" });
+      return { url: `${base.replace(/^http/, "ws")}/cable`, token: raw };
+    },
     get status() {
+      const link = linkMode ? linkClient.read() : null;
       return {
+        ...(linkMode ? { linked: Boolean(link), device_name: link?.linked_device?.name ?? null, linked_at: link?.linked_at ?? null } : {}),
         unlocked: Boolean(decryptText),
         lock_mode: lockMode,
         signed_in_at: signedInAt ? new Date(signedInAt).toISOString() : null,

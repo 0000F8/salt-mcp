@@ -38,13 +38,15 @@
   "scripts": {
     "start": "node src/index.mjs",
     "test": "node --import ./tests/support/cleanup-tmp.mjs --test tests/*.test.mjs",
-    "bundle": "npx @anthropic-ai/mcpb pack . salt.mcpb"
+    "bundle": "npx @anthropic-ai/mcpb pack . salt.mcpb",
+    "bundle:me": "node scripts/bundle-me.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "express": "^4.22.2",
+    "qrcode-generator": "^2.0.4",
     "salt-agent-sdk": "^0.47.0",
     "zod": "^3.25 || ^4.0"
   }
