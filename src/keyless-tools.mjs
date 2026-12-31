@@ -28,6 +28,7 @@ import { CARD_UI_RESOURCE_URI } from "./card-ui.mjs";
 import { ROOM_TOOL_METADATA, runRoomTool } from "./room-tools.mjs";
 import { MEDIA_TOOL_METADATA, runMediaTool } from "./media-tools.mjs";
 import { POSTS_TOOL_METADATA, runPostsTool } from "./posts-tools.mjs";
+import { PLAN_TOOL_METADATA, runPlanTool } from "./plan-tools.mjs";
 import { COMPUTER_TOOLS } from "./computer-tools.mjs";
 
 const { encryptFor } = pkg;
@@ -962,6 +963,12 @@ export const KEYLESS_TOOLS = [
     ...meta,
     scope: SCOPES.CHAT,
     execute: (rest, bearerToken, input) => runPostsTool(meta.name, input, { request: (method, path, body) => rest.rawRequest(bearerToken, method, path, body) }),
+  })),
+  // Goal plans: shared with the local server, see src/plan-tools.mjs. `chat` scope.
+  ...PLAN_TOOL_METADATA.map((meta) => ({
+    ...meta,
+    scope: SCOPES.CHAT,
+    execute: (rest, bearerToken, input) => runPlanTool(meta.name, input, { request: (method, path, body) => rest.rawRequest(bearerToken, method, path, body) }),
   })),
   // Computer control (src/computer-tools.mjs): `computer` scope; salt-api also requires the agent's device mandate.
   ...COMPUTER_TOOLS.map(({ run, ...meta }) => ({

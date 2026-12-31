@@ -279,7 +279,7 @@ test("POST /mcp with a valid bearer token lists the keyless toolset and forwards
     await client.connect(transport);
 
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 53, "the full keyless catalog (15 K5 tools + 4 unread tools + 2 notification-settings tools + 6 open-room tools + 9 media tools + 17 posts tools)");
+    assert.equal(tools.length, 59, "the full keyless catalog (15 K5 tools + 4 unread tools + 2 notification-settings tools + 6 open-room tools + 9 media tools + 17 posts tools + 6 plan tools)");
     const postCardTool = tools.find((t) => t.name === "post_card");
     assert.equal(postCardTool._meta.ui.resourceUri, "ui://salt/card");
 
@@ -308,7 +308,7 @@ test("tools/list for a chat-only bearer hides the money tools, and calling one a
     }));
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    assert.equal(names.length, 48, "chat alone lists 48 tools (16 keyless + 6 open-room + 9 media + 17 posts); the README states this count");
+    assert.equal(names.length, 54, "chat alone lists 54 tools (16 keyless + 6 open-room + 9 media + 17 posts + 6 plan); the README states this count");
     for (const hidden of ["request_payment", "send_invoice", "get_payment_status", "list_products", "create_product"]) {
       assert.ok(!names.includes(hidden), `${hidden} must not be listed without the money scope`);
     }
