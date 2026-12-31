@@ -22,7 +22,7 @@ test("six plan tools, annotated, and the hosted catalog has them all", () => {
     for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) assert.equal(typeof meta.annotations[hint], "boolean", `${meta.name}.${hint}`);
     assert.ok(KEYLESS_TOOLS.some((t) => t.name === meta.name), meta.name);
   }
-  assert.match(PLAN_TOOL_METADATA.find((m) => m.name === "salt_plan_list").description, /yours to adjust/);
+  assert.match(PLAN_TOOL_METADATA.find((m) => m.name === "salt_plan_list").description, /how you reach it is yours/);
 });
 
 test("list returns only plans I run, as grantee", async () => {
@@ -48,14 +48,22 @@ test("change can move only the term", async () => {
 test("propose, drop_steps, request_change and get build the documented calls", async () => {
   const { calls, request } = recorder();
   const run = (name, input) => runPlanTool(name, input, { request });
-  await run("salt_plan_propose", { grantor_id: P1, strategy: { goal: "g" }, replaces: "strat_1" });
+  await run("salt_plan_propose", { grantor_id: P1, strategy: { goal: "g" }, replaces: "strat_1", goal_message_id: "m9", plan_id: "p9" });
   await run("salt_plan_drop_steps", { plan_id: P1, version: 2, steps: [1] });
   await run("salt_plan_request_change", { plan_id: P1, capability: "profile.post", reason: "why" });
   await run("salt_plan_get", { plan_id: P1 });
-  assert.deepEqual(calls[0].body, { grantor_id: P1, strategy: { goal: "g" }, capabilities: [], replaces: "strat_1" });
+  assert.deepEqual(calls[0].body, { grantor_id: P1, strategy: { goal: "g" }, capabilities: [], replaces: "strat_1", goal_message_id: "m9", plan_id: "p9" });
   assert.deepEqual(calls[1].body, { version: 2, strategy: { drop_steps: [1] } });
   assert.deepEqual(calls[2], { method: "POST", path: `/api/v1/mandates/${P1}/tune_requests`, body: { mode_change: { capability: "profile.post", mode: "notify" }, reason: "why" } });
   assert.equal(calls[3].path, `/api/v1/mandates/${P1}/summary`);
+});
+
+test("a request can carry another goal or a locked change, with a new end date", async () => {
+  const { calls, request } = recorder();
+  await runPlanTool("salt_plan_request_change", { plan_id: P1, changes: { goal: "new" }, days: 10, reason: "r" }, { request });
+  await runPlanTool("salt_plan_request_change", { plan_id: P1, expires_at: "2027-01-01T00:00:00Z", reason: "r" }, { request });
+  assert.deepEqual(calls[0].body, { reason: "r", strategy: { goal: "new" }, days: 10 });
+  assert.deepEqual(calls[1].body, { reason: "r", strategy: {}, expires_at: "2027-01-01T00:00:00Z" });
 });
 
 test("bad input is refused before any call", async () => {
@@ -64,6 +72,6 @@ test("bad input is refused before any call", async () => {
   await assert.rejects(run("salt_plan_change", { plan_id: "../x", version: 1, changes: { pace: "careful" } }), /plain Salt id/);
   await assert.rejects(run("salt_plan_change", { plan_id: P1, changes: { pace: "careful" } }), /version is required/);
   await assert.rejects(run("salt_plan_change", { plan_id: P1, version: 1, changes: {} }), /at least one key/);
-  await assert.rejects(run("salt_plan_request_change", { plan_id: P1, reason: "r" }), /capability is required/);
+  await assert.rejects(run("salt_plan_request_change", { plan_id: P1, reason: "r" }), /either capability/);
   assert.equal(calls.length, 0);
 });

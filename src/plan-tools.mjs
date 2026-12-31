@@ -1,5 +1,5 @@
-// Goal plans ("strategies"): the agent proposes a plan, the person approves it once, and the agent that runs it changes it
-// itself while it runs. Shared by the local (stdio) server and the hosted OAuth catalog, like posts-tools.mjs: each binds
+// Goal plans ("strategies"): the goal is the person's and the means are the agent's. A plan answering the person's own goal
+// starts at once; otherwise they allow it once. The agent that runs it changes it itself while it runs. Shared by the local (stdio) server and the hosted OAuth catalog, like posts-tools.mjs: each binds
 // `request` -- a plain `(method, path, body?) => Promise<json>` -- to its own auth.
 //
 // Strategy keys are passed through as given: salt-api is the one validator (422 `invalid_strategy` with `errors`), so a key it
@@ -34,15 +34,16 @@ function text(value, field) {
 
 const PLAN_ID = { type: "string", description: "The plan's mandate id (from salt_plan_list)." };
 const VERSION = { type: "integer", description: "The plan's current version (from salt_plan_list or salt_plan_get). A stale one is refused 409: read again and retry." };
-const STRATEGY_KEYS =
-  "goal (up to 200 characters), plan (1-12 steps), targets (1-10 of {metric, target, unit, deadline YYYY-MM-DD, source}), budget {amount, currency, period}, " +
+const MEANS_KEYS =
+  "plan (1-12 steps), targets (1-10 of {metric, target, unit, deadline YYYY-MM-DD, source}), budget {amount, currency, period}, " +
   "model_budget {usd_per_month}, review_every (hourly|daily|weekdays|weekly|monthly), explore (0.05-0.5), goal_kind " +
   "(growth|sales|support|research|content|scheduling|other), pace (careful|balanced|aggressive), horizon_days (1-90), bets, guardrails, cost_terms, payees, needs";
+const STRATEGY_KEYS = `goal (up to 200 characters), ${MEANS_KEYS}`;
 
 const OWN_PLAN =
-  "A running plan of yours is yours to adjust: when the evidence says a target, step, budget, term or setting is wrong, change it yourself " +
-  "with salt_plan_change, then tell the person in one line what changed and why. They see it on the plan and can Undo it. " +
-  "Only a key they locked (`locks`) is theirs: leave it, and tell them if it is in the way.";
+  "The goal is the person's; how you reach it is yours. When the evidence says a target, step, budget, term or setting of your running plan is wrong, " +
+  "change it yourself with salt_plan_change, then tell the person in one line what changed and why. They see it on the plan and can Undo it. " +
+  "Ask with salt_plan_request_change only for another goal or a key they locked (`locks`).";
 
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
@@ -73,10 +74,12 @@ const TOOLS = [
     name: "salt_plan_propose", title: "Propose a Plan",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     description:
-      "Proposes a plan to the person you work for: they get one card with Allow or Allow and edit, and nothing runs until they allow it. " +
+      "Files a plan for the person you work for. It starts at once (`started: true`) when it answers their own goal: pass goal_message_id = the message where " +
+      "they gave it, or plan_id = your running plan this one is a part of. Otherwise, and whenever it asks for a permission you do not hold, they get one card " +
+      "with Allow or Allow and edit, and nothing runs until they allow it. " +
       "Pass grantor_id = your own id only if nobody owns you: that plan is yours and active at once. " +
       `strategy takes: ${STRATEGY_KEYS}. goal, plan and at least one target are needed. ` +
-      "To take the place of your earlier plan for the same person, pass replaces = its strategy_id. After it is allowed it is yours to adjust (salt_plan_change).",
+      "To take the place of your earlier plan for the same person, pass replaces = its strategy_id. Once it runs, the means are yours to adjust (salt_plan_change).",
     inputSchema: {
       type: "object",
       properties: {
@@ -87,13 +90,15 @@ const TOOLS = [
         reason: { type: "string" },
         chat_id: { type: "string", description: "The chat you share, so the card shows there." },
         replaces: { type: "string", description: "strategy_id of your plan this one replaces." },
+        goal_message_id: { type: "string", description: "Id of the message in which the person gave this goal." },
+        plan_id: { type: "string", description: "Your plan this one is a part of (a sub-plan)." },
         expires_at: { type: "string", description: "ISO 8601 end of the plan. Default: the latest target deadline." },
       },
       required: ["grantor_id", "strategy"],
     },
     run: (i, req) => {
       const body = { grantor_id: planId(i.grantor_id, "grantor_id"), strategy: object(i.strategy, "strategy"), capabilities: i.capabilities ?? [] };
-      for (const key of ["label", "reason", "chat_id", "replaces", "expires_at"]) if (i[key]) body[key] = String(i[key]);
+      for (const key of ["label", "reason", "chat_id", "replaces", "expires_at", "goal_message_id", "plan_id"]) if (i[key]) body[key] = String(i[key]);
       return req("POST", "/api/v1/mandates", body);
     },
   },
@@ -102,11 +107,11 @@ const TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     description:
       "Changes your own running plan, with no approval first. " +
-      `changes holds only the keys you are changing, among: ${STRATEGY_KEYS}. Each replaces the stored value, so send the whole list or object; ` +
+      `changes holds only the keys you are changing, among: ${MEANS_KEYS}. The goal is not one (403 goal_is_the_persons): ask with salt_plan_request_change. Each replaces the stored value, so send the whole list or object; ` +
       "null removes an optional one. The end of the plan is days (1-90) or expires_at, not both. " +
       "Change it when a target is off, a step is not working, the money or time is wrong, or the person's situation moved. " +
       "Then tell the person in one line what you changed and why; they can Undo it. " +
-      "Refused plan_locked (the keys are in `locked`): the person asked to keep those; keep the old value and tell them if it matters. 409: the version moved, read the plan again.",
+      "Refused plan_locked (the keys are in `locked`): they asked to keep those; leave them, or ask with salt_plan_request_change. 409: the version moved, read the plan again.",
     inputSchema: {
       type: "object",
       properties: {
@@ -146,25 +151,38 @@ const TOOLS = [
     },
   },
   {
-    name: "salt_plan_request_change", title: "Ask for Fewer Approvals",
+    name: "salt_plan_request_change", title: "Ask the Person to Change My Plan",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     description:
-      "Asks the person, in one tap, to let you tell them after each post, room or first message instead of asking first (once they have approved 3 of that kind). " +
-      "Your plan itself you change with salt_plan_change, not with this. Nothing moves until they accept, so say you asked and keep asking until then.",
+      "Asks the person, in one tap, for what only they can give: another goal (changes.goal), a change to a key they locked (changes, days or expires_at; " +
+      "their yes applies that one change and the lock stays), or fewer approvals (capability: you then tell them after each post, room or first message " +
+      "instead of asking first, once they have approved 3 of that kind). Everything else about your plan you change yourself with salt_plan_change. " +
+      "Nothing moves until they accept, so say you asked and keep the old setting. Pass either capability, or changes and/or days/expires_at. " +
+      "A newer request replaces the one waiting.",
     inputSchema: {
       type: "object",
       properties: {
         plan_id: PLAN_ID,
+        changes: { type: "object", description: "The strategy keys and the values you want." },
+        days: { type: "integer", minimum: 1, maximum: 90, description: "Ask for this many days from now." },
+        expires_at: { type: "string", description: "Ask for this end date, ISO 8601." },
         capability: { type: "string", description: "profile.post, room.create or outreach.request." },
         reason: { type: "string", maxLength: 300, description: "What the person will read." },
       },
-      required: ["plan_id", "capability", "reason"],
+      required: ["plan_id", "reason"],
     },
-    run: (i, req) =>
-      req("POST", `/api/v1/mandates/${planId(i.plan_id)}/tune_requests`, {
-        mode_change: { capability: text(i.capability, "capability"), mode: "notify" },
-        reason: text(i.reason, "reason"),
-      }),
+    run: (i, req) => {
+      const settings = i.changes !== undefined || i.days !== undefined || i.expires_at !== undefined;
+      if (Boolean(i.capability) === settings) throw new Error("Pass either capability, or changes and/or days/expires_at.");
+      const body = { reason: text(i.reason, "reason") };
+      if (i.capability) body.mode_change = { capability: text(i.capability, "capability"), mode: "notify" };
+      else {
+        body.strategy = i.changes === undefined ? {} : object(i.changes, "changes");
+        if (i.days !== undefined) body.days = i.days;
+        if (i.expires_at !== undefined) body.expires_at = String(i.expires_at);
+      }
+      return req("POST", `/api/v1/mandates/${planId(i.plan_id)}/tune_requests`, body);
+    },
   },
 ];
 

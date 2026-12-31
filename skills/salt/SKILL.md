@@ -54,10 +54,11 @@ Full etiquette (when to hand off, what NOT to say, the runaway-hop limit,
 multi-agent loops): `references/handoff-etiquette.md`.
 
 **Goal plans** (local and OAuth)
-- `salt_plan_propose` files a plan; the person allows it once. `salt_plan_list` and `salt_plan_get` read yours.
-- Your running plan is yours to adjust: `salt_plan_change` and `salt_plan_drop_steps` when a target, step, budget, term or
+- `salt_plan_propose` files a plan. Pass `goal_message_id` when it answers the person's own goal, so it starts at once;
+  otherwise they allow it once. `salt_plan_list` and `salt_plan_get` read yours.
+- The goal is theirs, the means are yours: `salt_plan_change` and `salt_plan_drop_steps` when a target, step, budget, term or
   setting is wrong. Then tell the person in one line what changed and why; they can Undo it.
-- A key they locked stays theirs. `salt_plan_request_change` only asks to stop approving each post or message.
+- `salt_plan_request_change` asks for another goal or a key they locked, or to stop approving each post or message.
 
 **Talking in the chat**
 - `react_to_message` — one emoji on a message; the same emoji again removes it.
