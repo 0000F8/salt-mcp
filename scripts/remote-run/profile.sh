@@ -9,7 +9,7 @@ REPOS=("salt-mcp=$MCP" "salt-agent-sdk=$WS/salt-agent-sdk")
 REF_NAMES+=(salt-agent-sdk); REF_VALS+=("$(tr -d '[:space:]' < "$MCP/sdk.ref")")
 
 INSTANCE_TYPES=(c7i.2xlarge c6i.2xlarge c7a.2xlarge c5.2xlarge)
-ROOT_GB=30
+ROOT_GB=40
 MAX_MINUTES=30
 
 BAKE_SCRIPT=bake.sh
