@@ -28,8 +28,6 @@ const AUTH_KEY_BYTES = 32;
 const GCM_TAG_LENGTH = 128;
 const IV_BYTES = 12;
 
-export const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
-
 const normalize = (pw) => (pw || "").normalize("NFKC");
 const fromBase64 = (b64) => new Uint8Array(Buffer.from(b64, "base64"));
 const toBase64 = (bytes) => Buffer.from(bytes).toString("base64");

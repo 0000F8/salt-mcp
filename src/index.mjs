@@ -31,6 +31,7 @@ import { PLAN_TOOL_NAMES, toPlanMcpTools, runPlanTool } from "./plan-tools.mjs";
 import { LOCAL_TOOL_NAMES, toLocalMcpTools, createLocalRest, runLocalTool } from "./local-tools.mjs";
 import { BROWSER_TOOL_NAMES, toBrowserMcpTools, runBrowserTool } from "./browser-tools.mjs";
 import { createDecryptor } from "./local-decrypt.mjs";
+import { FILE_TOOL_NAMES, toFileMcpTools, runFileTool } from "./file-tools.mjs";
 import { checkCredentials } from "./startup-check.mjs";
 import { toolResult } from "./tool-result.mjs";
 import {
@@ -127,14 +128,15 @@ const SDK_HIDDEN_ACTIONS = new Set([...SDK_BROWSER_ACTIONS, ...SDK_POSTS_ACTIONS
  * ciphertext comes back untouched, as on the hosted server). `channel` (a
  * bridge from channel.mjs, channel mode only) adds its `reply` tool.
  */
-export function createLocalHandlers({ actions, caller, host, decrypt, fetchImpl, channel }) {
+export function createLocalHandlers({ actions, caller, host, decrypt, fetchImpl, channel, pgpPassphrase }) {
   const roomRequest = createApiKeyRequest({ host, apiKey: caller.apiKey, fetchImpl });
   const rest = createLocalRest({ host, fetchImpl });
+  const files = { client: createSaltClient({ host, fetchImpl }), apiKey: caller.apiKey, privateKey: caller.privateKey, passphrase: pgpPassphrase, request: roomRequest };
   return {
-    toolCount: actions.definitions.filter((d) => !SDK_HIDDEN_ACTIONS.has(d.name)).length + BROWSER_TOOL_NAMES.size + LOCAL_TOOL_NAMES.size + ROOM_TOOL_NAMES.size + MEDIA_TOOL_NAMES.size + POSTS_TOOL_NAMES.size + PLAN_TOOL_NAMES.size + (channel ? channel.tools.length : 0),
+    toolCount: actions.definitions.filter((d) => !SDK_HIDDEN_ACTIONS.has(d.name)).length + BROWSER_TOOL_NAMES.size + LOCAL_TOOL_NAMES.size + ROOM_TOOL_NAMES.size + MEDIA_TOOL_NAMES.size + POSTS_TOOL_NAMES.size + PLAN_TOOL_NAMES.size + FILE_TOOL_NAMES.size + (channel ? channel.tools.length : 0),
     listTools() {
       const sdkTools = toMcpTools(actions.definitions.filter((d) => !SDK_HIDDEN_ACTIONS.has(d.name))).map((t) => (t.name === "post_card" ? withChatIdForPostCard(t) : t));
-      return [...sdkTools, ...toLocalMcpTools(), ...toRoomMcpTools({ decrypts: Boolean(decrypt) }), ...toMediaMcpTools({ local: true }), ...toPostsMcpTools(), ...toPlanMcpTools(), ...toBrowserMcpTools(), ...(channel ? channel.tools : [])];
+      return [...sdkTools, ...toLocalMcpTools(), ...toRoomMcpTools({ decrypts: Boolean(decrypt) }), ...toMediaMcpTools({ local: true }), ...toPostsMcpTools(), ...toPlanMcpTools(), ...toFileMcpTools(), ...toBrowserMcpTools(), ...(channel ? channel.tools : [])];
     },
     async callTool(name, args = {}, extra = {}) {
       if (channel && REPLY_TOOL_NAMES.has(name)) return channel.reply(args);
@@ -143,6 +145,7 @@ export function createLocalHandlers({ actions, caller, host, decrypt, fetchImpl,
       if (POSTS_TOOL_NAMES.has(name)) return runPostsTool(name, args, { request: roomRequest });
       if (PLAN_TOOL_NAMES.has(name)) return runPlanTool(name, args, { request: roomRequest });
       if (BROWSER_TOOL_NAMES.has(name)) return runBrowserTool(name, args, { host, apiKey: caller.apiKey, decrypt, fetchImpl });
+      if (FILE_TOOL_NAMES.has(name)) return runFileTool(name, args, files);
       if (LOCAL_TOOL_NAMES.has(name)) return runLocalTool(name, args, { rest, apiKey: caller.apiKey, ...extra });
       // No chat context in an MCP session -- depth 0, mainChatId null. Actions
       // that require a live chat (delegate_to_agent, hand_off_*, ...) report
@@ -255,7 +258,7 @@ async function main() {
     }
   }
 
-  const handlers = createLocalHandlers({ actions, caller, host: config.host, decrypt, channel });
+  const handlers = createLocalHandlers({ actions, caller, host: config.host, decrypt, channel, pgpPassphrase: config.pgpPassphrase });
 
   server = buildLocalServer(handlers, { channel });
 

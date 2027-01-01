@@ -82,6 +82,7 @@ function summarizeMessage(m) {
     created_at: m?.created_at ?? null,
     reply_to: m?.reply_to_message_id != null ? String(m.reply_to_message_id) : null,
     ...(parent ? { parent } : {}),
+    ...(m?.resource_type === "Attachment" ? { attachment: true } : {}),
   };
 }
 
@@ -306,6 +307,7 @@ export const ROOM_TOOL_METADATA = [
               sender: { type: ["object", "null"] },
               created_at: { type: ["string", "null"] },
               reply_to: { type: ["string", "null"], description: "The id of the message this one replies to; null for a top-level message." },
+              attachment: { type: "boolean", description: "True when the message carries a file (on the local server, open it with salt_read_attachment)." },
               parent: {
                 type: "object",
                 description: "The original post a reply answers, present only when salt-api sent it (profile-room replies).",
@@ -462,8 +464,8 @@ export function toRoomMcpTools({ decrypts = false } = {}) {
 export function createApiKeyRequest({ host, apiKey, fetchImpl } = {}) {
   const base = String(host || "").replace(/\/$/, "");
   const doFetch = fetchImpl ?? fetch;
-  return async function request(method, path, body) {
-    const headers = { "api-key": apiKey };
+  return async function request(method, path, body, extraHeaders) {
+    const headers = { "api-key": apiKey, ...extraHeaders };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const res = await doFetch(`${base}${path}`, {
       method,

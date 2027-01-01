@@ -67,8 +67,9 @@ verified against `package.json` and the repo root, don't invent one.
 Run the whole suite before every commit (554 tests, about a minute).
 
 **`salt-agent-sdk` comes from npm** (`^0.47.0`), so a
-plain `npm install` works on a clean checkout. The queue and stop actions are
-not in 0.47.0; they need the SDK commit named in `sdk.ref`. To try unpublished
+plain `npm install` works on a clean checkout. The queue and stop actions and large files
+(`src/files.mjs`, `src/file-tools.mjs`) are not in 0.47.0; they need the SDK commit named in `sdk.ref`
+(`tests/large-files.test.mjs` skips without it; `node tests/support/large-file-memory.mjs 1024` measures memory). To try unpublished
 SDK work, `npm install ../salt-agent-sdk` temporarily, but **never commit the
 result**: it rewrites `package.json` and leaves a `"link": true` entry in
 `package-lock.json`, which breaks `npm ci` in CI and Docker (0.3.0 had to undo

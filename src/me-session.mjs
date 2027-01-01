@@ -27,7 +27,6 @@ import {
   openPrivateKey,
   openRetiredPrivateKeys,
   createMessageDecryptor,
-  MAX_ATTACHMENT_BYTES,
 } from "./me-crypto.mjs";
 import { LINK_FIRST, LinkError } from "./me-link.mjs";
 
@@ -47,6 +46,7 @@ export const SIGN_IN_FAILED =
   "Couldn't sign in: check the Salt password. If this account is older, sign in on saltapp.ai once, then try again.";
 
 const REQUEST_TIMEOUT_MS = 30000;
+const BYTES_TIMEOUT_MS = 10 * 60 * 1000; // a file in one piece, on a slow line
 // A failed (or declined) unlock is remembered this long, so a wrong password costs one sign-in and a cancelled dialog
 // does not come straight back, instead of once per tool call.
 const FAILURE_MEMORY_MS = 30000;
@@ -96,7 +96,7 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     const init = {
       method,
       headers: { Accept: as === "json" ? "application/json" : "*/*", ...headers },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(as === "bytes" ? BYTES_TIMEOUT_MS : REQUEST_TIMEOUT_MS),
     };
     if (authed && token) init.headers.Authorization = token;
     if (body !== undefined) {
@@ -203,14 +203,11 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     return res.status === 204 ? null : res.json();
   }
 
-  async function getBytes(path, maxBytes = MAX_ATTACHMENT_BYTES + 16) {
+  /** An inline file's ciphertext (salt-api serves only small ones here; larger go by attachment_url). */
+  async function getBytes(path) {
     const res = await request("GET", path, { as: "bytes" });
     if (!res.ok) throw failFor(res, path);
-    const declared = Number(res.headers.get("content-length"));
-    if (Number.isFinite(declared) && declared > maxBytes) throw new MeError("That file is larger than 15 MB; not downloading it.", { kind: "too_large" });
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > maxBytes) throw new MeError("That file is larger than 15 MB; not downloading it.", { kind: "too_large" });
-    return buf;
+    return Buffer.from(await res.arrayBuffer());
   }
 
   // Link mode: the stored link, or a new one started (which asks the owner to scan it, so this throws).
@@ -341,7 +338,11 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
     },
     /** Reads and writes sign in and unlock first, so a tool never reaches Salt without the key being ready. */
     get: async (path) => (await ensureUnlocked(), getJson(path)),
-    getBytes: async (path, maxBytes) => (await ensureUnlocked(), getBytes(path, maxBytes)),
+    getBytes: async (path) => (await ensureUnlocked(), getBytes(path)),
+    /** One request as the owner, for a caller that reads the refusal's code itself. */
+    request: async (method, path) => (await ensureUnlocked(), request(method, path)),
+    /** Object storage behind a presigned URL: never sent the session token. */
+    fetchStorage: (url, init) => doFetch(url, init),
     post: async (path, body, headers) => (await ensureUnlocked(), writeJson("POST", path, body, headers, "the message")),
     delete: async (path) => (await ensureUnlocked(), writeJson("DELETE", path, undefined, undefined, "that")),
     decrypt: async (body) => {

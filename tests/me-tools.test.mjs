@@ -4,6 +4,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMeHandlers, McpContent, DATA_LABEL } from "../src/me-tools.mjs";
@@ -14,6 +18,8 @@ import {
   makeWorld, secretsOf, EMAIL, HOST, PASSWORD,
   CHAT_ADA, CHAT_GROUP, CHAT_OPEN, CHAT_LEGACY, CHAT_REQUEST, ME_ID, ADA_ID, BOT_ID,
 } from "./me-fixtures.mjs";
+
+process.env.SALT_MCP_FILES_DIR = mkdtempSync(join(tmpdir(), "salt-me-files-"));
 
 const decryptWith = async (armoredPrivateKey, armoredMessage) => {
   const openpgp = await loadOpenpgp();
@@ -233,13 +239,16 @@ test("read_chat by name resolves one match, refuses an ambiguous one, and says w
   await assert.rejects(h.callTool("salt_me_read_chat", { name: "qqqqzzzz" }), /No chat matches/);
 });
 
-test("read_attachment: text as text, images as MCP image content, other files as metadata, oversized files never downloaded", async () => {
+test("read_attachment: text as text, images as MCP image content, other files as metadata, large files saved to disk", async () => {
   const world = await makeWorld();
   const h = handlersFor(world);
   const id = (n) => world.attachmentMessages[n].id;
 
   const note = await h.callTool("salt_me_read_attachment", { message_id: id("note") });
-  assert.deepEqual({ ...note }, { filename: "notes.txt", content_type: "text/plain", size: 23, shown: true, truncated: false, text: D("first line\nsecond line\n") });
+  const { sha256, offset, next_offset, ...shownNote } = note;
+  assert.equal(sha256, createHash("sha256").update("first line\nsecond line\n").digest("hex"));
+  assert.deepEqual([offset, next_offset], [0, null]);
+  assert.deepEqual(shownNote, { filename: "notes.txt", content_type: "text/plain", size: 23, shown: true, truncated: false, text: D("first line\nsecond line\n") });
 
   const pic = await h.callTool("salt_me_read_attachment", { message_id: id("pic") });
   assert.ok(pic instanceof McpContent);
@@ -252,11 +261,12 @@ test("read_attachment: text as text, images as MCP image content, other files as
   assert.equal(blob.filename, "data.bin");
   assert.ok(!("text" in blob));
 
-  const before = world.requests.length;
+  // Saved, not refused: there is no size limit of this server's own, and what can't be shown is on disk.
+  assert.equal(readFileSync(blob.path).toString("hex"), "0001020300ff");
   const huge = await h.callTool("salt_me_read_attachment", { message_id: id("huge") });
   assert.equal(huge.shown, false);
-  assert.match(huge.note, /15 MB/);
-  assert.ok(!world.requests.slice(before).some((r) => r.path.endsWith("/attachment")), "the file was not downloaded");
+  assert.equal(huge.size, 8);
+  assert.ok(huge.path.startsWith(process.env.SALT_MCP_FILES_DIR));
 
   for (const out of [note, blob, huge]) assert.ok(!/"key"|"iv"/.test(JSON.stringify(out)));
   await assert.rejects(h.callTool("salt_me_read_attachment", { message_id: "abc" }), /plain Salt message id/);
