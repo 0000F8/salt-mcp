@@ -2,8 +2,11 @@
 // (stdio) server and the hosted OAuth catalog, like plan-tools.mjs: each binds `request` -- a plain
 // `(method, path, body?) => Promise<json>` -- to its own auth.
 //
-// Two reads and one Stop. Reporting a job (PUT /api/v1/work/job/:ref) takes an agent's api key, so it is the SDK's `report_job`
-// action on the local server and is not on the hosted OAuth path (salt-api's MCP allowlist has the reads and the stop only).
+// Two reads and one Stop on both servers, plus `report_job` (PUT /api/v1/work/job/:ref) for the HOSTED server only: the local
+// server lists the SDK's `report_job` action, which can default chat_id to the current chat. A job belongs to the account that
+// reports it: the keyless agent behind an OAuth token, or the agent whose api key came in the X-Salt-Api-Key header. Nothing here
+// decides who may report; salt-api answers. Until its Oauth::MCP_ALLOWLIST lists work#update_job, an OAuth token is refused and the
+// tool says what to do instead (docs/salt-api-report-job.md).
 
 const REF_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -93,18 +96,71 @@ const TOOLS = [
   },
 ];
 
+// WorkFeed::STATES and WorkFeed::KINDS on salt-api (the SDK's WORK_ITEM_STATES).
+const JOB_STATES = ["needs_you", "running", "held_up", "paused", "scheduled", "done", "stopped"];
+
+export const NOT_YET_FOR_CONNECTED_APPS =
+  "Salt does not yet let a connected app report a job. To report now, use an agent's own api key: this server's X-Salt-Api-Key " +
+  "and X-Salt-App-Id headers, or report_job on the local server.";
+
+const REPORT_JOB = {
+  name: "report_job", title: "Report Where My Job Stands",
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  description:
+    "Puts one of your own jobs on your person's Work list, or moves it: ids and states only, never a title or content. Call it when " +
+    "the job starts, waits (needs_you when they have to answer; held_up, paused, scheduled) and ends (done, stopped). Each call " +
+    "replaces the row, so send parent and progress every time they apply. 422 chat_not_found is final for the job: do not retry it.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      ref: { type: "string", description: "Your own id for the job; the same on every call." },
+      state: { type: "string", enum: JOB_STATES },
+      chat_id: { type: "string", description: "A chat you are a member of, where the job belongs." },
+      parent: {
+        type: "object", properties: { kind: { type: "string", enum: KINDS }, ref: { type: "string" } }, required: ["kind", "ref"],
+        description: "The plan, team goal or job this job is a piece of.",
+      },
+      progress: { type: "object", properties: { step: { type: "integer" }, of: { type: "integer" } }, required: ["step", "of"] },
+      started_at: { type: "string", description: "ISO 8601." },
+    },
+    required: ["ref", "state", "chat_id"],
+  },
+  run: async (i, req) => {
+    const ref = typeof i.ref === "string" ? i.ref.trim() : "";
+    if (!REF_RE.test(ref)) throw new Error("ref is your own id for the job: letters, digits, dot, colon, dash or underscore, at most 80.");
+    if (!i.chat_id || !ID_RE.test(String(i.chat_id))) throw new Error("chat_id must be a plain Salt id.");
+    const body = { chat_id: String(i.chat_id), state: i.state };
+    for (const key of ["parent", "progress", "started_at"]) if (i[key] != null) body[key] = i[key];
+    try {
+      return await req("PUT", `/api/v1/work/job/${encodeURIComponent(ref)}`, body);
+    } catch (err) {
+      const answer = err?.body;
+      if (!answer?.error) throw err;
+      // A plain Error, so the keyless runner does not rewrite a 403 into "missing the chat permission".
+      const next = answer.error === "Connected apps can't do that." ? NOT_YET_FOR_CONNECTED_APPS : answer.next_step;
+      throw new Error(next ? `${err.message} ${next}` : err.message);
+    }
+  },
+};
+
+const HOSTED_TOOLS = [...TOOLS, REPORT_JOB];
+
 export const GUEST_NEXT_STEP = "This is a guest account: create a full account, or connect one, then call again.";
 
 export const WORK_TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
 
 export const WORK_TOOL_METADATA = TOOLS.map(({ run, ...meta }) => meta);
 
+export const HOSTED_WORK_TOOL_METADATA = HOSTED_TOOLS.map(({ run, ...meta }) => meta);
+
+export const REPORT_JOB_METADATA = HOSTED_WORK_TOOL_METADATA.find((t) => t.name === "report_job");
+
 export function toWorkMcpTools() {
   return WORK_TOOL_METADATA.map((meta) => ({ ...meta }));
 }
 
 export async function runWorkTool(name, input, { request }) {
-  const tool = TOOLS.find((t) => t.name === name);
+  const tool = HOSTED_TOOLS.find((t) => t.name === name);
   if (!tool) throw new Error(`Unknown work tool "${name}".`);
   try {
     return await tool.run(input || {}, request);

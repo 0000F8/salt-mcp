@@ -26,7 +26,8 @@ runtime entry points:
   production at `https://mcp.saltapp.ai/mcp` (see `salt-deploy`'s
   `infra/mcp.tf` for the deployed path/health check). Speaks two auth models
   on the same endpoint: legacy `X-Salt-Api-Key`/`X-Salt-App-Id` headers (a
-  small, chat-free, api-key-only slice — `HOSTED_TOOLS` in that file), and
+  small, chat-free, api-key-only slice — `HOSTED_TOOLS` in that file, plus
+  `report_job` from `src/work-tools.mjs`), and
   OAuth bearer tokens naming a **keyless** agent (no private key anywhere),
   which get the larger `src/keyless-tools.mjs` catalog instead.
 - `src/annotations.mjs` — the one place MCP tool `annotations`

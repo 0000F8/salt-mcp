@@ -45,7 +45,9 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const HANDLE_RE = /^[A-Za-z0-9_.-]{1,40}$/;
 export const WORK_MARKER_RE = /^\[\[SALT-WORK ([^\]\n]*)\]\]\n?/;
 const PROGRESS_FRACTION_RE = /^(0(\.\d+)?|1(\.0+)?)$/;
-const PROGRESS_STEP_RE = /^(\d{1,3})\/(\d{1,3})$/;
+const PROGRESS_STEP_RE = /^(\d{1,10})\/(\d{1,10})$/;
+// The largest step/of salt-api stores (WorkJob::STEPS_MAX): the integer column's ceiling, not a policy.
+const PROGRESS_COUNT_MAX = 2_147_483_647;
 
 const parseSteps = (value) => {
   let list;
@@ -95,7 +97,7 @@ const parseCommitments = (value) => {
 // `progress: {"step":2,"of":3,"step_names":[...]}`: step is how many are FINISHED. Read as "item n of m" plus the count done.
 const parseProgress = (value) => {
   const raw = json(value, PROGRESS_JSON_MAX);
-  if (!isObj(raw) || !Number.isInteger(raw.step) || !Number.isInteger(raw.of) || raw.of < 1 || raw.of > 999 || raw.step < 0 || raw.step > raw.of) return null;
+  if (!isObj(raw) || !Number.isInteger(raw.step) || !Number.isInteger(raw.of) || raw.of < 1 || raw.of > PROGRESS_COUNT_MAX || raw.step < 0 || raw.step > raw.of) return null;
   const names = Array.isArray(raw.step_names) ? raw.step_names.slice(0, 12).map((n) => str(n, STEP_MAX_CHARS)) : [];
   return { progress: { step: Math.min(raw.step + 1, raw.of), of: raw.of, done: raw.step }, stepNames: names.length ? names : null };
 };
@@ -195,7 +197,7 @@ export function parseWorkReport(plaintext, { plans = false } = {}) {
     const [, stepStr, ofStr] = PROGRESS_STEP_RE.exec(attrs.step);
     const step = parseInt(stepStr, 10);
     const of = parseInt(ofStr, 10);
-    if (step >= 1 && of >= step) report.progress = { ...(report.progress || {}), step, of };
+    if (step >= 1 && of >= step && of <= PROGRESS_COUNT_MAX) report.progress = { ...(report.progress || {}), step, of };
   }
   if (attrs.needs && WORK_NEEDS.includes(attrs.needs)) report.needsKind = attrs.needs;
   if (attrs.transfer && ID_RE.test(attrs.transfer)) report.transferId = attrs.transfer;
@@ -516,6 +518,7 @@ const comingTime = (due, now) => {
 };
 
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
+const count = (n) => n.toLocaleString("en-US");
 const progressOf = (p) => {
   if (!p) return null;
   if (Number.isFinite(p.step) && Number.isFinite(p.of) && p.of >= p.step) return Number.isFinite(p.done) ? { step: p.step, of: p.of, done: p.done } : { step: p.step, of: p.of };
@@ -569,7 +572,7 @@ const runningJob = (item, now) => {
   const progress = progressOf(item.progress);
   return job(item, {
     line: text ? { label: "Now", text } : null,
-    time: { main: clock(now - item.startedAt), sub: progress && progress.step ? (progress.done != null ? `${progress.done} of ${progress.of} done` : `step ${progress.step} of ${progress.of}`) : "running" },
+    time: { main: clock(now - item.startedAt), sub: progress && progress.step ? (progress.done != null ? `${count(progress.done)} of ${count(progress.of)} done` : `step ${count(progress.step)} of ${count(progress.of)}`) : "running" },
     progress,
   });
 };

@@ -16,8 +16,8 @@ BAKE_SCRIPT=bake.sh
 PREP_SCRIPT=prep.sh
 SECRET_FILES=()   # nothing real is copied: the tests run against an in-process fake Salt
 
-STEP_NAMES=(install test memory)
-STEP_GROUPS=("all=install test memory")
+STEP_NAMES=(install test memory full sdk)
+STEP_GROUPS=("all=install test memory" "full=install full sdk")
 STEP_install_DIR='$HOME/work/salt-mcp'
 STEP_install_CMD='(cd ../salt-agent-sdk && npm ci --no-audit --no-fund && npm pack --silent --pack-destination /tmp) && npm ci --no-audit --no-fund && npm install --no-save --no-audit --no-fund /tmp/salt-agent-sdk-*.tgz'
 STEP_test_DIR='$HOME/work/salt-mcp'; STEP_test_NEEDS="install"
@@ -26,3 +26,11 @@ STEP_test_PASS='# fail 0'
 STEP_memory_DIR='$HOME/work/salt-mcp'; STEP_memory_NEEDS="test"
 STEP_memory_CMD='node tests/support/large-file-memory.mjs 1024'
 STEP_memory_PASS='MEMORY_OK'
+# The whole suite (package.json's npm test): `remote-run run scripts/remote-run/profile.sh --only full`.
+STEP_full_DIR='$HOME/work/salt-mcp'; STEP_full_NEEDS="install"
+STEP_full_CMD='npm test'
+STEP_full_PASS='# fail 0'
+# salt-agent-sdk's own suite at sdk.ref, on the same machine (`--only full` runs both).
+STEP_sdk_DIR='$HOME/work/salt-agent-sdk'; STEP_sdk_NEEDS="install"
+STEP_sdk_CMD='npm test'
+STEP_sdk_PASS='# fail 0'

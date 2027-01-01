@@ -483,7 +483,7 @@ export function createApiKeyRequest({ host, apiKey, fetchImpl } = {}) {
     }
     if (!res.ok) {
       const reason = parsed && typeof parsed === "object" && typeof parsed.error === "string" ? `: ${parsed.error}` : "";
-      throw new Error(`Salt API ${method} ${path} -> ${res.status}${reason}`);
+      throw Object.assign(new Error(`Salt API ${method} ${path} -> ${res.status}${reason}`), { status: res.status, body: parsed });
     }
     return parsed;
   };

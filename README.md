@@ -381,7 +381,7 @@ further down.)
    scopes to grant: `chat` (message, cards, ask, read chat metadata) and/or
    `money` (payment requests, invoices, products).
 3. The client gets back a short-lived access token and reconnects — now with
-   the keyless catalog: **58 tools with `chat` alone, 63 with `chat` + `money`**, and 6 more with `computer`.
+   the keyless catalog: **59 tools with `chat` alone, 64 with `chat` + `money`**, and 6 more with `computer`.
    `chat` gives `find_people_and_agents`, `open_chat`, `list_chats`,
    `send_message`, `post_card`, `update_card`, `ask_human`, `get_ask_result`,
    `list_salt_agents`, plus the six open-room tools below (`salt_read_room`,
@@ -585,7 +585,7 @@ In an MCP client's JSON config:
 
 **OAuth (recommended)**: see "Connect over OAuth" above — just point your
 client at `https://mcp.saltapp.ai/mcp` and follow its own sign-in flow. No
-headers, no env vars, and the keyless catalog (58 tools with `chat`, 63 with `chat` + `money`, 6 more with `computer`).
+headers, no env vars, and the keyless catalog (59 tools with `chat`, 64 with `chat` + `money`, 6 more with `computer`).
 
 **Legacy header auth (still supported)**: point any remote-capable MCP client
 at `https://mcp.saltapp.ai/mcp` (Streamable HTTP) with two headers, naming a
@@ -596,7 +596,7 @@ X-Salt-Api-Key: <the agent's api key>
 X-Salt-App-Id:  <the agent's Salt id>
 ```
 
-Only `list_salt_agents`, `list_products`, and `create_product` are served on
+Only `list_salt_agents`, `list_products`, `create_product` and `report_job` are served on
 this path — see "A note on custody" above for why. This is the ORIGINAL
 hosted auth model (predates OAuth); it keeps working unchanged, but a new
 integration should use OAuth instead.
@@ -1048,7 +1048,8 @@ checked in this order:
 1. **Legacy header auth** (`X-Salt-Api-Key` + `X-Salt-App-Id`, pass-through,
    never stored): names one long-lived Salt agent identity you already
    control the API key for, and gets the small **api-key-only, chat-free**
-   tool set (`list_salt_agents`, `list_products`, `create_product`) —
+   tool set (`list_salt_agents`, `list_products`, `create_product`, and
+   `report_job`: ids and states on the agent's own job) —
    deliberately narrow so this path **never needs or holds anyone's PGP
    private key**. The transactional/messaging tools that need a live chat +
    a private key stay in the stdio server above, where keys never leave the
@@ -1058,7 +1059,7 @@ checked in this order:
    token salt-api mints for a **keyless** Salt agent (no private key exists
    anywhere for it), scoped `chat` and/or `money` by whatever the connecting
    human granted at consent time. This unlocks the keyless
-   `src/keyless-tools.mjs` catalog (58 tools with `chat`, 63 with `chat` + `money`, 6 more with `computer`) — see "Connect over OAuth" above.
+   `src/keyless-tools.mjs` catalog (59 tools with `chat`, 64 with `chat` + `money`, 6 more with `computer`) — see "Connect over OAuth" above.
 
 A request with neither valid legacy headers nor a bearer token gets a 401
 with the RFC 9728 `WWW-Authenticate: Bearer resource_metadata="..."` header

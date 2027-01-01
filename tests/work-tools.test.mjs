@@ -2,9 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import pkg from "salt-agent-sdk";
-import { WORK_TOOL_NAMES, runWorkTool } from "../src/work-tools.mjs";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { createApp } from "../src/http.mjs";
+import { createSaltBearerClient } from "../src/salt-bearer-client.mjs";
+import { WORK_TOOL_NAMES, NOT_YET_FOR_CONNECTED_APPS, runWorkTool } from "../src/work-tools.mjs";
 import { TOOL_ANNOTATIONS } from "../src/annotations.mjs";
-import { KEYLESS_TOOLS } from "../src/keyless-tools.mjs";
+import { KEYLESS_TOOLS, runKeylessTool } from "../src/keyless-tools.mjs";
 import { createLocalHandlers } from "../src/index.mjs";
 import { createMeHandlers, DATA_LABEL } from "../src/me-tools.mjs";
 
@@ -94,5 +98,47 @@ test("a guest's refusal carries the next step, on the shared tools and as-me", a
   const me = createMeHandlers({ session: { request: async () => reply }, host: "https://example.invalid" });
   for (const [name, args] of [["salt_me_list_work", {}], ["salt_me_get_work_item", { kind: "job", ref: "j" }], ["salt_me_stop_work_item", { ref: "j" }]]) {
     await assert.rejects(me.callTool(name, args), /guest account/);
+  }
+});
+
+test("report_job (hosted) puts ids and states only, on the reporter's own ref", async () => {
+  const { calls, request } = recorder();
+  await runWorkTool("report_job", { ref: "job:1", state: "running", chat_id: "c-1", progress: { step: 2, of: 5 }, title: "never sent" }, { request });
+  await assert.rejects(runWorkTool("report_job", { ref: "../a", state: "done", chat_id: "c-1" }, { request }));
+  await assert.rejects(runWorkTool("report_job", { ref: "a", state: "done" }, { request }));
+  assert.deepEqual(calls, [{ method: "PUT", path: "/api/v1/work/job/job%3A1", body: { chat_id: "c-1", state: "running", progress: { step: 2, of: 5 } } }]);
+});
+
+test("report_job over OAuth: Salt's refusal says what to do, not that a permission is missing; it works once Salt allows it", async () => {
+  const answer = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  let reply = () => answer(403, { error: "Connected apps can't do that." });
+  const rest = createSaltBearerClient({ host: "https://example.invalid", fetchImpl: async () => reply() });
+  const report = () => runKeylessTool("report_job", { ref: "j1", state: "running", chat_id: "c-1" }, { rest, bearerToken: "sat_x" });
+  await assert.rejects(report(), (err) => err.message.includes(NOT_YET_FOR_CONNECTED_APPS) && !/permission/.test(err.message));
+  reply = () => answer(422, { error: "chat_id is a chat you are a member of.", code: "chat_not_found", next_step: "GET /api/v1/chats lists your chats." });
+  await assert.rejects(report(), /member of\. GET \/api\/v1\/chats lists your chats/);
+  reply = () => answer(201, { item: { kind: "job", ref: "j1", state: "running" } });
+  assert.equal((await report()).item.ref, "j1");
+});
+
+test("the hosted server's api-key path lists report_job and reports as that agent", async () => {
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    seen.push([init.method, new URL(url).pathname, init.headers["api-key"]]);
+    return new Response(JSON.stringify({ item: { kind: "job", ref: "j1" } }), { status: 201 });
+  };
+  const server = createApp({ host: "https://example.invalid", fetchImpl }).listen(0);
+  try {
+    const client = new Client({ name: "agent", version: "0.0.0" });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${server.address().port}/mcp`), {
+      requestInit: { headers: { "X-Salt-Api-Key": "k1", "X-Salt-App-Id": "a1" } },
+    }));
+    assert.ok((await client.listTools()).tools.some((t) => t.name === "report_job"));
+    const result = await client.callTool({ name: "report_job", arguments: { ref: "j1", state: "done", chat_id: "c-1" } });
+    assert.equal(result.isError, undefined);
+    assert.deepEqual(seen, [["PUT", "/api/v1/work/job/j1", "k1"]]);
+    await client.close();
+  } finally {
+    server.close();
   }
 });

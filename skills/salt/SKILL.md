@@ -53,7 +53,7 @@ are all different there.
 Full etiquette (when to hand off, what NOT to say, the runaway-hop limit,
 multi-agent loops): `references/handoff-etiquette.md`.
 
-**Your work** (`list_work`, `get_work_item`, `stop_work_item`: local and OAuth; `report_job`: local)
+**Your work** (`list_work`, `get_work_item`, `stop_work_item`: local and OAuth; `report_job`: local, and the hosted api-key headers; over OAuth once Salt allows it)
 - `list_work` is what agents are doing for you right now. Read it before saying what is running or waiting.
 - When you take on a job, `report_job` it at the start, whenever it waits, and when it ends. Ids and states only.
 

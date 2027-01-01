@@ -30,7 +30,7 @@ import { ROOM_TOOL_METADATA, runRoomTool } from "./room-tools.mjs";
 import { MEDIA_TOOL_METADATA, runMediaTool } from "./media-tools.mjs";
 import { POSTS_TOOL_METADATA, runPostsTool } from "./posts-tools.mjs";
 import { PLAN_TOOL_METADATA, runPlanTool } from "./plan-tools.mjs";
-import { WORK_TOOL_METADATA, runWorkTool } from "./work-tools.mjs";
+import { HOSTED_WORK_TOOL_METADATA, runWorkTool } from "./work-tools.mjs";
 import { COMPUTER_TOOLS } from "./computer-tools.mjs";
 
 const { encryptFor } = pkg;
@@ -978,8 +978,8 @@ export const KEYLESS_TOOLS = [
     scope: SCOPES.CHAT,
     execute: (rest, bearerToken, input) => runPlanTool(meta.name, input, { request: (method, path, body) => rest.rawRequest(bearerToken, method, path, body) }),
   })),
-  // Your work (list_work, get_work_item): shared with the local server, see src/work-tools.mjs. `chat` scope.
-  ...WORK_TOOL_METADATA.map((meta) => ({
+  // Your work (list_work, get_work_item, stop_work_item: shared with the local server) and report_job, see src/work-tools.mjs. `chat` scope.
+  ...HOSTED_WORK_TOOL_METADATA.map((meta) => ({
     ...meta,
     scope: SCOPES.CHAT,
     execute: (rest, bearerToken, input) => runWorkTool(meta.name, input, { request: (method, path, body) => rest.rawRequest(bearerToken, method, path, body) }),

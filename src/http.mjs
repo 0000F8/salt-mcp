@@ -9,7 +9,8 @@
 //    long-lived Salt agent identity per request, and the tool catalog is
 //    HOSTED_TOOLS -- a small, api-key-only, chat-free slice of
 //    salt-agent-sdk's action layer (list_salt_agents, list_products,
-//    create_product). See callerFromHeaders/buildLegacyServer.
+//    create_product), plus report_job (src/work-tools.mjs: ids and states,
+//    no key material). See callerFromHeaders/buildLegacyServer.
 //
 // 2. OAuth bearer auth (new, K5 contract -- see
 //    design-fleet/runs/2026-09-17-distribution/LANES.md's "Remote MCP OAuth
@@ -58,6 +59,8 @@ import { loadOAuthConfig, registerProtectedResourceRoutes, extractBearerToken, s
 import { createSaltBearerClient } from "./salt-bearer-client.mjs";
 import { KEYLESS_TOOLS, toKeylessMcpTools, keylessToolsForScopes, runKeylessTool } from "./keyless-tools.mjs";
 import { CARD_UI_RESOURCE_URI, CARD_UI_MIME_TYPE, renderCardAppHtml } from "./card-ui.mjs";
+import { REPORT_JOB_METADATA, runWorkTool } from "./work-tools.mjs";
+import { createApiKeyRequest } from "./room-tools.mjs";
 import { createTokenValidator } from "./token-validator.mjs";
 import { validateAgainstSchema } from "./validate-input.mjs";
 import { createRateLimiter } from "./rate-limiter.mjs";
@@ -152,10 +155,21 @@ export function createApp({ host, fetchImpl, oauthConfig, env, rateLimiter, rate
     });
     const server = new Server({ name: "salt-mcp-hosted", version: PACKAGE_VERSION }, { capabilities: { tools: {} } });
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: toMcpTools(hostedDefinitions),
+      tools: [...toMcpTools(hostedDefinitions), REPORT_JOB_METADATA],
     }));
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
+      if (name === REPORT_JOB_METADATA.name) {
+        const { valid, message } = validateAgainstSchema(REPORT_JOB_METADATA.inputSchema, args ?? {});
+        if (!valid) {
+          return { content: [{ type: "text", text: `Invalid arguments for "${name}": ${message}` }], isError: true };
+        }
+        try {
+          return toolResult(await runWorkTool(name, args, { request: createApiKeyRequest({ host: HOST, apiKey: caller.apiKey, fetchImpl: scopedFetch }) }));
+        } catch (err) {
+          return { content: [{ type: "text", text: err?.message || String(err) }], isError: true };
+        }
+      }
       if (!HOSTED_TOOLS.has(name)) {
         return { content: [{ type: "text", text: `Tool "${name}" is not available on the hosted endpoint.` }], isError: true };
       }
@@ -239,7 +253,7 @@ export function createApp({ host, fetchImpl, oauthConfig, env, rateLimiter, rate
 
   // Unauthenticated liveness probe for the ALB target group.
   app.get("/health", (_req, res) =>
-    res.status(200).json({ status: "ok", tools: hostedDefinitions.length + toKeylessMcpTools().length })
+    res.status(200).json({ status: "ok", tools: hostedDefinitions.length + 1 + toKeylessMcpTools().length })
   );
 
   // A person or agent opening the bare host: how to connect (JSON or a page).

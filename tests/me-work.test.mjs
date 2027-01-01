@@ -245,6 +245,15 @@ test("parity: the progress line reads into counts and names; prose stays detail"
   assert.equal(b.now[0].time.sub, "2 of 3 done");
 });
 
+test("item counts go as high as Salt stores, and read with separators", () => {
+  const r = parseWorkReport('[[SALT-WORK id=w status=running step=1200000/2000000]]\nRows\nprogress: {"step":1200000,"of":2000000}');
+  assert.deepEqual(r.progress, { step: 1200001, of: 2000000, done: 1200000 });
+  const now = Date.parse("2026-12-31T12:00:00Z");
+  assert.equal(boardOf([{ id: "1", laneId: "L", at: now - 1000, work: r, withName: "Bot" }], now).now[0].time.sub, "1,200,000 of 2,000,000 done");
+  assert.equal(parseWorkReport('[[SALT-WORK id=w status=running]]\nx\nprogress: {"step":0,"of":2147483647}').progress.of, 2147483647);
+  assert.equal(parseWorkReport('[[SALT-WORK id=w status=running]]\nx\nprogress: {"step":0,"of":2147483648}').progress, undefined);
+});
+
 const lane = (id, at, text, laneId = "L") => ({ id, laneId, at, work: parseWorkReport(text, { plans: true }), withName: "Bot" });
 const commitmentsText = (rows) => `[[SALT-WORK id=commitments status=running kind=task]]\nCommitments\ncommitments: ${JSON.stringify(rows)}`;
 
