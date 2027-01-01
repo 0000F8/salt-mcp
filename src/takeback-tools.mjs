@@ -3,8 +3,9 @@
 // the local server, the hosted OAuth catalog and the hosted api-key headers: each binds `request` --
 // `(method, path, body?) => Promise<json>` -- to its own auth. Never X-Salt-Act-For: Salt checks who filed the record.
 //
-// salt-api's Oauth::MCP_ALLOWLIST does not list the first three yet, so a connected app is refused and told what to do instead
-// (docs/salt-api-connected-apps.md); withdrawing a plan change request is on it. Nothing here decides who may call: salt-api answers.
+// salt-api's Oauth::MCP_ALLOWLIST allows a connected app to withdraw its own plan (not a bare
+// permission ask: 403 plans_only), plan change request, access request and money request
+// (docs/salt-api-connected-apps.md). Nothing here decides who may call: salt-api answers.
 
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 
