@@ -666,3 +666,13 @@ test("--read-only: the queue can be read; remove, send now and stop are refused 
   }
   assert.deepEqual(world.requests.filter((r) => r.method !== "GET" && r.path.startsWith("/api/")), []);
 });
+
+test("answer notes: file_added false, next_step and already_a_lane reach the model", async () => {
+  const { answerNotes, errorText } = await import("../src/tool-result.mjs");
+  assert.deepEqual(answerNotes({ id: "m1", chat_id: "f1", file_added: false, next_step: "No file was added." }), { next_step: "No file was added.", chat_id: "f1", file_added: false });
+  assert.deepEqual(answerNotes({ id: "m1", chat_id: "c1" }), {});
+  const lane = { error: "This is already a private lane.", code: "already_a_lane", chat_id: "c1", host_chat_id: "c0", next_step: "Send here." };
+  const err = Object.assign(new Error("Salt API POST /api/v1/chats/c1/sidechain -> 422: This is already a private lane."), { body: lane });
+  assert.equal(errorText(err), `${err.message} [code: already_a_lane; Next step: Send here.; chat_id: c1; host_chat_id: c0]`);
+  assert.equal(errorText(Object.assign(new Error(errorText(err)), { body: lane })), errorText(err), "nothing is said twice");
+});

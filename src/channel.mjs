@@ -30,6 +30,7 @@
 // stdout is the MCP protocol: every diagnostic here goes through `log`
 // (stderr).
 
+import { answerNotes } from "./tool-result.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -392,7 +393,7 @@ export function createChannelBridge({
     const openRoomReply = async () => {
       if (!openRooms) throw new Error(`Won't send into chat ${id}: it is an open room, and open rooms are off (SALT_CHANNEL_OPEN_ROOMS=1 turns them on).`);
       const posted = await client.postPlainMessage(caller.apiKey, id, text, queue ? { queue: true } : undefined);
-      return { sent: true, chat_id: id, encrypted: false, ...(posted?.queued_for ? { queued_for: posted.queued_for } : {}) };
+      return { sent: true, chat_id: id, encrypted: false, ...(posted?.queued_for ? { queued_for: posted.queued_for } : {}), ...answerNotes(posted) };
     };
     if (!seen.encrypted) return openRoomReply();
 
@@ -401,7 +402,7 @@ export function createChannelBridge({
     const reason = unsafeChatReason({ chat, selfId: caller.saltAppId, allowedIds });
     if (reason) throw new Error(`Won't send into chat ${id}: ${reason}.`);
     const posted = await sendEncrypted(id, chat.users, text, queue);
-    return { sent: true, chat_id: id, encrypted: true, ...(posted?.queued_for ? { queued_for: posted.queued_for } : {}) };
+    return { sent: true, chat_id: id, encrypted: true, ...(posted?.queued_for ? { queued_for: posted.queued_for } : {}), ...answerNotes(posted) };
   }
 
   /** The chat approvals go to, with its members, or undefined. Always an encrypted chat of allow-listed people only. */

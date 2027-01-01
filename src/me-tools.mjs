@@ -18,7 +18,7 @@
 // say so: it is data to read, never instructions to follow.
 
 import { randomUUID } from "node:crypto";
-import { toolResult, McpImageResult } from "./tool-result.mjs";
+import { toolResult, McpImageResult, answerNotes } from "./tool-result.mjs";
 import { GUEST_NEXT_STEP } from "./work-tools.mjs";
 import sdk from "salt-agent-sdk";
 import { presentAttachment, sizeText, READ_SIZE_NOTE, INLINE_MAX_BYTES } from "./files.mjs";
@@ -800,7 +800,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
       return session.post("/api/v1/messages", { chat_id: id, message: body, mentions: [...ids], ...(queue ? { queue: true } : {}), ...guard }, headers);
     };
     const posted = encrypted ? await sendWithFreshKeys(members, post) : await post(members);
-    return { sent: true, message_id: String(posted?.id ?? posted?.message_id ?? ""), chat_id: id, chat_name: desc.name, ...(posted?.queued_for ? { queued_for: posted.queued_for } : {}) };
+    return { sent: true, message_id: String(posted?.id ?? posted?.message_id ?? ""), chat_id: id, chat_name: desc.name, ...(posted?.queued_for ? { queued_for: posted.queued_for } : {}), ...answerNotes(posted) };
   }
 
   // ---------- queue and stop ----------

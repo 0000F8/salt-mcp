@@ -35,7 +35,7 @@ import { BROWSER_TOOL_NAMES, toBrowserMcpTools, runBrowserTool } from "./browser
 import { createDecryptor } from "./local-decrypt.mjs";
 import { FILE_TOOL_NAMES, toFileMcpTools, runFileTool } from "./file-tools.mjs";
 import { checkCredentials } from "./startup-check.mjs";
-import { toolResult } from "./tool-result.mjs";
+import { toolResult, errorText } from "./tool-result.mjs";
 import {
   CHANNEL_CAPABILITY,
   CHANNEL_PERMISSION_CAPABILITY,
@@ -310,7 +310,7 @@ export function buildLocalServer(handlers, { channel } = {}) {
       return toolResult(result);
     } catch (err) {
       return {
-        content: [{ type: "text", text: `Salt tool "${name}" failed: ${err?.message || err}` }],
+        content: [{ type: "text", text: `Salt tool "${name}" failed: ${errorText(err)}` }],
         isError: true,
       };
     }

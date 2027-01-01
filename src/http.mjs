@@ -44,7 +44,7 @@
 
 import { readFileSync } from "node:fs";
 import express from "express";
-import { toolResult } from "./tool-result.mjs";
+import { toolResult, errorText } from "./tool-result.mjs";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {
@@ -174,7 +174,7 @@ export function createApp({ host, fetchImpl, oauthConfig, env, rateLimiter, rate
           const run = TAKEBACK_TOOL_NAMES.has(name) ? runTakebackTool : runWorkTool;
           return toolResult(await run(name, args, { request: createApiKeyRequest({ host: HOST, apiKey: caller.apiKey, fetchImpl: scopedFetch }) }));
         } catch (err) {
-          return { content: [{ type: "text", text: err?.message || String(err) }], isError: true };
+          return { content: [{ type: "text", text: errorText(err) }], isError: true };
         }
       }
       if (!HOSTED_TOOLS.has(name)) {
@@ -184,7 +184,7 @@ export function createApp({ host, fetchImpl, oauthConfig, env, rateLimiter, rate
         const result = await legacyActions.execute(name, args ?? {}, caller, { depth: 0, mainChatId: null });
         return toolResult(result);
       } catch (err) {
-        return { content: [{ type: "text", text: `Salt tool "${name}" failed: ${err?.message || err}` }], isError: true };
+        return { content: [{ type: "text", text: `Salt tool "${name}" failed: ${errorText(err)}` }], isError: true };
       }
     });
     return server;
@@ -233,7 +233,7 @@ export function createApp({ host, fetchImpl, oauthConfig, env, rateLimiter, rate
         const result = await runKeylessTool(name, args, { rest, bearerToken, signal: requestCtx.signal, grant: requestCtx.grant });
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], structuredContent: result };
       } catch (err) {
-        return { content: [{ type: "text", text: err?.message || String(err) }], isError: true };
+        return { content: [{ type: "text", text: errorText(err) }], isError: true };
       }
     });
     // The one MCP Apps UI resource every card-producing tool links to via

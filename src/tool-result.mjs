@@ -18,3 +18,25 @@ export class McpImageResult {
     this.content = content;
   }
 }
+
+/** What a Salt answer says to do about it: `code`, `next_step`, the chat ids of `already_a_lane`, and `file_added: false`. */
+export function answerNotes(answer) {
+  const out = {};
+  if (typeof answer?.code === "string") out.code = answer.code;
+  if (typeof answer?.next_step === "string") out.next_step = answer.next_step;
+  // Chat ids mean something only beside one of those: an ordinary message row has its own `chat_id`.
+  if (out.code || out.next_step) {
+    for (const key of ["chat_id", "host_chat_id"]) if (["string", "number"].includes(typeof answer[key])) out[key] = answer[key];
+  }
+  if (answer?.file_added === false) out.file_added = false;
+  return out;
+}
+
+/** A failed tool's text: the error's message (cut at `limit`), then whatever its answer's body adds to it. */
+export function errorText(err, limit = Infinity) {
+  const message = String(err?.message || err);
+  const said = Object.entries(answerNotes(err?.body))
+    .filter(([key, value]) => !message.includes(key === "next_step" ? String(value) : `${key}: ${value}`))
+    .map(([key, value]) => (key === "next_step" ? `Next step: ${value}` : `${key}: ${value}`));
+  return said.length ? `${message.slice(0, limit)} [${said.join("; ")}]` : message.slice(0, limit);
+}

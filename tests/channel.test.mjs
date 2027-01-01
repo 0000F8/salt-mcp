@@ -861,3 +861,12 @@ test("reply with queue: true asks Salt to queue it and shows queued_for", async 
   assert.equal(sent[0].queue, true);
   assert.deepEqual(result.queued_for, [ADA_ID]);
 });
+
+test("reply into a folder passes file_added and next_step on", async () => {
+  const { bridge, salt } = makeBridge();
+  await bridge.onMessage(messageCtx());
+  salt.postMessage = async () => ({ id: "m1", file_added: false, next_step: "No file was added to this folder." });
+  const result = await bridge.reply({ chat_id: CHAT, text: "draft" });
+  assert.equal(result.file_added, false);
+  assert.equal(result.next_step, "No file was added to this folder.");
+});

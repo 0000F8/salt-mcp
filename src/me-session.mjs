@@ -198,7 +198,7 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
       }
       const err = new MeError(`Salt refused ${what} (${res.status})${detail}`, { status: res.status });
       // The refusal's machine code and (for stale_recipient_keys) the current members, so a sender can re-encrypt once.
-      if (refusal && typeof refusal === "object") err.body = { code: refusal.code, members: refusal.members };
+      if (refusal && typeof refusal === "object") err.body = { code: refusal.code, members: refusal.members, next_step: refusal.next_step, chat_id: refusal.chat_id, host_chat_id: refusal.host_chat_id };
       throw err;
     }
     return res.status === 204 ? null : res.json();

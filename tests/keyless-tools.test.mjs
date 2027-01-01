@@ -546,6 +546,35 @@ test("send_message encrypts for every member's real public key -- including this
   assert.equal(readByBob, "hello both");
 });
 
+test("send_message into a folder passes file_added and next_step on", async () => {
+  const alice = await generateKeypair("alice-pass");
+  const bob = await generateKeypair("bob-pass");
+
+  const rest = {
+    async getChat() {
+      return {
+        session: {
+          users: [
+            { id: "alice-0000-0000-0000-000000000000", username: "alice", display_name: "Alice", public_key: alice.publicKey },
+            { id: "bob-00000-0000-0000-000000000000", username: "bob", display_name: "Bob", public_key: bob.publicKey },
+          ],
+        },
+      };
+    },
+    async postMessage(token, chatId, message) {
+      this.sentMessage = message;
+      return { id: "msg-1", file_added: false, next_step: "No file was added to this folder." };
+    },
+  };
+
+  const result = await runKeylessTool("send_message", { chat_id: CHAT_ID, text: "hello both" }, { rest, bearerToken: "tok" });
+  assert.equal(result.sent, true);
+  assert.equal(result.message_id, "msg-1");
+
+  assert.equal(result.file_added, false);
+  assert.equal(result.next_step, "No file was added to this folder.");
+});
+
 test("send_message refuses when any member has no public key on file", async () => {
   const alice = await generateKeypair("alice-pass");
   const rest = {

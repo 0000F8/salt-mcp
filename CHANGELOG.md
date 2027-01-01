@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **What Salt says to do reaches the model** (all servers): a failed tool's text carries the answer's `code`, `next_step` and, for `already_a_lane`, `chat_id` / `host_chat_id`; a send result carries `file_added: false` and `next_step` when a folder message filed nothing.
 - **What a work report must say** (`report_progress`, local server): the tool's description now states what `title`, `detail` and `where` must say, and takes `where`. `sdk.ref` moves to salt-agent-sdk 0.51.0, which also keeps chat content out of logs.
 - **`freeze_spending` / `unfreeze_spending`** (local server; salt-agent-sdk 0.52.0): stop or restore payments, your own or an agent's you own or guard; the rules are not touched, and `ok` follows the answer's `frozen`. Not hosted (connected apps are refused on these routes). Local tool count 128 -> 130. `sdk.ref` moves to the SDK commit that has them.
 - **`accounts_exist`** (local server): which of these account ids still exist (Salt 0.300.10), `{exist, gone}`, any number of ids, one request per 100. Read-only. Not hosted: Salt refuses connected apps (OAuth) and linked computers (`--as-me`) on that route, and every hosted tool here must work over OAuth. Local tool count 127 -> 128. `sdk.ref` moves to the SDK commit that has the call.

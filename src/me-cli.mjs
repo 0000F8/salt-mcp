@@ -27,7 +27,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { readFileSync } from "node:fs";
-import { toolResult } from "./tool-result.mjs";
+import { toolResult, errorText } from "./tool-result.mjs";
 import { createMeSession, DEFAULT_HOST } from "./me-session.mjs";
 import { createMeHandlers, McpContent } from "./me-tools.mjs";
 import { createSecrets } from "./me-secrets.mjs";
@@ -92,7 +92,7 @@ export function buildMeServer(handlers) {
       const result = await handlers.callTool(name, args ?? {});
       return result instanceof McpContent ? { content: result.content } : toolResult(result);
     } catch (err) {
-      const message = String(err?.message || err).slice(0, 300);
+      const message = errorText(err, 300);
       return { content: [{ type: "text", text: `Salt tool "${name}" failed: ${message}` }], isError: true };
     }
   });

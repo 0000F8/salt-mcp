@@ -22,6 +22,7 @@
 // map means a new SDK action never has to justify itself against a
 // keyless contract it was never designed for, and vice versa.
 
+import { answerNotes } from "./tool-result.mjs";
 import pkg from "salt-agent-sdk";
 import { SaltBearerApiError } from "./salt-bearer-client.mjs";
 import { buildGuard, sendWithFreshKeys } from "./send-guard.mjs";
@@ -385,7 +386,7 @@ async function sendMessage(rest, bearerToken, input) {
     const ciphertext = await encryptFor(text, current.map((m) => m.public_key));
     return rest.postMessage(bearerToken, chatId, ciphertext, undefined, buildGuard(current), input.queue === true);
   });
-  return { sent: true, message_id: str(result?.id ?? null), ...(result?.queued_for ? { queued_for: result.queued_for.map(String) } : {}) };
+  return { sent: true, message_id: str(result?.id ?? null), ...(result?.queued_for ? { queued_for: result.queued_for.map(String) } : {}), ...answerNotes(result) };
 }
 
 async function postCardTool(rest, bearerToken, input) {
