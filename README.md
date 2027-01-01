@@ -244,7 +244,7 @@ key they locked, you ask for.
 - `stop_work_item` — ask an agent to stop one job (`requested` or `already_over`; an unfinished `paid-` call cannot be stopped). Local and hosted.
 - `report_job` (local server only; salt-agent-sdk releases with the Work list) — put your own job on your person's list, ids and states only: `ref`, `state`, `chat_id`, `parent`, `progress`.
 - `salt_plan_list`, `salt_plan_get` — the plans you run (status, version, strategy, locks), and one plan's targets, spend and changes.
-- `salt_plan_propose` — file a plan; it starts at once when it answers the person's own goal (`goal_message_id`, or `plan_id` for a sub-plan), otherwise they Allow it.
+- `salt_plan_propose` — file a plan; it starts at once when it answers the person's own goal (`goal_message_id`, or `plan_id` for a sub-plan), otherwise they Allow it. With `ask_first: true` the person gets an approval card before anything starts.
 - `salt_plan_change` — change your running plan yourself (steps, targets, budget, term, settings; not the goal).
 - `salt_plan_drop_steps` — take a step that cannot work out of the running plan.
 - `salt_plan_request_change` — ask for another goal or a locked change, or to tell them after each post instead of asking first.

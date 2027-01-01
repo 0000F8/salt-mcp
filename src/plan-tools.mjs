@@ -77,6 +77,8 @@ const TOOLS = [
       "Files a plan for the person you work for. It starts at once (`started: true`) when it answers their own goal: pass goal_message_id = the message where " +
       "they gave it, or plan_id = your running plan this one is a part of. Otherwise, and whenever it asks for a permission you do not hold, they get one card " +
       "with Allow or Allow and edit, and nothing runs until they allow it. " +
+      "Pass ask_first = true when they should see the plan first even though it would start at once: the person gets an approval card before anything starts " +
+      "(`started: false`). " +
       "Pass grantor_id = your own id only if nobody owns you: that plan is yours and active at once. " +
       `strategy takes: ${STRATEGY_KEYS}. goal, plan and at least one target are needed. ` +
       "To take the place of your earlier plan for the same person, pass replaces = its strategy_id. Once it runs, the means are yours to adjust (salt_plan_change).",
@@ -93,12 +95,14 @@ const TOOLS = [
         goal_message_id: { type: "string", description: "Id of the message in which the person gave this goal." },
         plan_id: { type: "string", description: "Your plan this one is a part of (a sub-plan)." },
         expires_at: { type: "string", description: "ISO 8601 end of the plan. Default: the latest target deadline." },
+        ask_first: { type: "boolean", description: "true: the person gets an approval card before anything starts." },
       },
       required: ["grantor_id", "strategy"],
     },
     run: (i, req) => {
       const body = { grantor_id: planId(i.grantor_id, "grantor_id"), strategy: object(i.strategy, "strategy"), capabilities: i.capabilities ?? [] };
       for (const key of ["label", "reason", "chat_id", "replaces", "expires_at", "goal_message_id", "plan_id"]) if (i[key]) body[key] = String(i[key]);
+      if (i.ask_first === true || i.ask_first === "true") body.ask_first = true;
       return req("POST", "/api/v1/mandates", body);
     },
   },

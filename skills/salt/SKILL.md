@@ -59,7 +59,7 @@ multi-agent loops): `references/handoff-etiquette.md`.
 
 **Goal plans** (local and OAuth)
 - `salt_plan_propose` files a plan. Pass `goal_message_id` when it answers the person's own goal, so it starts at once;
-  otherwise they allow it once. `salt_plan_list` and `salt_plan_get` read yours.
+  otherwise they allow it once. Pass `ask_first: true` and they get an approval card before anything starts. `salt_plan_list` and `salt_plan_get` read yours.
 - The goal is theirs, the means are yours: `salt_plan_change` and `salt_plan_drop_steps` when a target, step, budget, term or
   setting is wrong. Then tell the person in one line what changed and why; they can Undo it.
 - `salt_plan_request_change` asks for another goal or a key they locked, or to stop approving each post or message.

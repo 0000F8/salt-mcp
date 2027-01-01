@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `salt_plan_propose` (local and hosted) takes `ask_first`: the person gets an approval card before anything starts, even when the plan answers their goal. A Salt without the field ignores it, so check `started`.
 - `list_work`, `get_work_item` and `stop_work_item` (local and hosted), and `salt_me_stop_work_item`: Salt's Work list. `report_job` arrives with the salt-agent-sdk release that has it. `salt_me_list_work` and `salt_me_get_work_item` for the owner's own account (`--as-me`; a phone-linked computer needs salt-api to allow the two reads).
 - **Files of any size.** The 15 MB cap in `salt_me_read_attachment` is gone, and the local server has `salt_read_attachment`, `salt_send_file` and `salt_replace_folder_file` (chats and shared folders; local tool count 115 -> 118). Above the inline limit (50 MB) files are streamed in `salt-stream-v1`: sends resume, reads keep only verified chunks and return `path`, `size`, `sha256`, with a ranged text read. `salt_read_room` marks messages that carry a file. Needs the salt-agent-sdk commit in `sdk.ref` (large files are not in the published 0.47.0); a phone-linked computer also needs salt-api to allow `messages#attachment_url` for linked computers.
 - **The queue shows `stopping` (Salt 0.297.2).** `salt_me_queue` returns `stopping`: agents whose turn was stopped and is still ending. `chat_queue_get` passes it through from the server; its description, and the pings that keep the state up while work ends, come with the salt-agent-sdk release after 0.47.0.

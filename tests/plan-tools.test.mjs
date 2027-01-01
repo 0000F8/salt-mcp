@@ -83,3 +83,18 @@ test("bad input is refused before any call", async () => {
   await assert.rejects(run("salt_plan_request_change", { plan_id: P1, reason: "r" }), /either capability/);
   assert.equal(calls.length, 0);
 });
+
+test("propose sends ask_first only when it is set, and hands back the proposed plan", async () => {
+  const answer = { status: "proposed", approved_by: null, started: false };
+  const { calls, request } = recorder(answer);
+  const plan = { grantor_id: P1, strategy: { goal: "g" }, goal_message_id: "m9" };
+  const out = await runPlanTool("salt_plan_propose", { ...plan, ask_first: true }, { request });
+  await runPlanTool("salt_plan_propose", plan, { request });
+  await runPlanTool("salt_plan_propose", { ...plan, ask_first: false }, { request });
+  assert.deepEqual(out, answer);
+  assert.equal(calls[0].body.ask_first, true);
+  assert.ok(!("ask_first" in calls[1].body));
+  assert.ok(!("ask_first" in calls[2].body));
+  const schema = toPlanMcpTools().find((t) => t.name === "salt_plan_propose").inputSchema;
+  assert.equal(schema.properties.ask_first.type, "boolean");
+});
