@@ -65,7 +65,7 @@ test("a real `salt-mcp --as-me --read-only` process: ten read tools, nothing ask
   transport.stderr?.on("data", (d) => stderr.push(String(d)));
   try {
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-    assert.deepEqual(tools, ["salt_me_find_chat", "salt_me_list_chats", "salt_me_live_status", "salt_me_queue", "salt_me_read_attachment", "salt_me_read_chat", "salt_me_wait", "salt_me_watch", "salt_me_whoami", "salt_me_work"]);
+    assert.deepEqual(tools, ["salt_me_find_chat", "salt_me_get_work_item", "salt_me_list_chats", "salt_me_list_work", "salt_me_live_status", "salt_me_queue", "salt_me_read_attachment", "salt_me_read_chat", "salt_me_wait", "salt_me_watch", "salt_me_whoami", "salt_me_work"]);
     assert.equal(world.requests.length, 0, "listing tools touches no network");
     const who = JSON.parse((await client.callTool({ name: "salt_me_whoami", arguments: {} })).content[0].text);
     assert.equal(who.unlocked, false);

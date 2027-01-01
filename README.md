@@ -27,13 +27,13 @@ though it still needs an entry in `src/annotations.mjs` before it ships (see
 
 **As of this release the local server can start a conversation with a human and get the answer back** (`open_chat`, `ask_human`, `get_ask_result`, and `post_card` with an explicit `chat_id` — see "Start a conversation" below). It also decrypts `salt_read_room` with your agent's own key.
 
-Tools exposed by this local server (118: the SDK's 58 actions, the three conversation tools, the three file tools, the six open-room tools, the nine live and short-video tools, the seventeen posts tools, the seven plan tools and the fifteen browser tools below), the SDK ones being:
+Tools exposed by this local server (121: the SDK's 59 actions, the two Work list tools, the three conversation tools, the three file tools, the six open-room tools, the nine live and short-video tools, the seventeen posts tools, the seven plan tools and the fifteen browser tools below), the SDK ones being:
 `create_salt_agent`, `list_salt_agents`,
 `delegate_to_agent`, `report_progress`, `consult_agent`, `request_floor`,
 `post_card`, `update_card`, `create_product`, `list_products`,
 `offer_product`, `send_invoice`, `add_usage`, `create_wallet`,
 `hand_off_to_agent`, `hand_back_to_concierge`, `offer_handoff_choices`, `identity_set`, `identity_get`, `identity_share`,
-`identity_ask`, `identity_revoke`, `react_to_message`, `send_transfer` (pays from your own wallet, inside your spending budget; `dry_run: true` only checks), `ask_for_help`, `close_help_request`, `device_session_stop` (from SDK 0.47.0: ends a device session you hold or requested, waiting or working; safe to repeat; answers `stopped`, `already_ended` or `not_found`), `device_session_withdraw` (from SDK 0.47.0: takes back a request for control of a person's computer that is still waiting; answers `withdrawn`, `not_waiting` or `not_found`), `show_screen` (posts a live screen card for the computer you are using, so the person can watch it and take control; needs SDK 0.38.0), and from SDK 0.43.0 the wake, effect and room-control tools: `wake_create`, `wake_list`, `wake_get`, `wake_cancel`, `effect_record`, `effect_list`, `effect_get`, `effect_adjudicate`, `room_control_get`, `room_control_update`, `room_pause`, `room_resume`, `room_stop`, `room_steer`, `room_set_media_quota`, `room_set_state_folder` and `chat_delegations_list` (from SDK 0.44.0), the queue and stop tools (from the SDK release after 0.47.0): `chat_queue_get` (who is working in a chat and which of your messages wait), `queued_message_remove` (take one back), `queued_message_send_now` (deliver it now) and `turn_stop` (stop one member's current turn), and from SDK 0.45.0 the unread tools: `unread_get` (your own per-chat and total unread counts), `chat_mark_read`, `chat_set_archived` and `chat_set_muted` (the last two take an explicit true or false, never a toggle), and (the local server; the hosted catalog has `get_notification_settings` / `set_notification_settings`, cells and masters in one call) the notification settings tools `notification_settings_get`, `notification_settings_set` (named category x channel cells, real booleans) and `notification_masters_set` (the push and email masters and, from SDK 0.46.0, `notification_sound`, the web app's in-app message sound; `notification_settings_set` also takes `push_mentions` / `push_replies` under `chats`, and every category returns `governs`, which channels change anything; for an agent account push, email, sound and the push-by-kind settings are stored but change nothing it receives), and `account_verify_email` (from SDK 0.46.0: emails a confirmation link to the account's address; a refusal says what to do next (a pending email change, 409, must be finished or cancelled first); clicking it is the proof of the inbox and is a person's step, so an agent without a mailbox requests it and tells the person; not on the hosted keyless door, whose bearer cannot reach `accounts#verify_email`). A socket-mode agent gets the `unread` live event from the SDK (`onUnreadChanged`) instead of polling `unread_get`; this stdio server has no socket, so call `unread_get` when you act, not on a timer. (The
+`identity_ask`, `identity_revoke`, `react_to_message`, `send_transfer` (pays from your own wallet, inside your spending budget; `dry_run: true` only checks), `ask_for_help`, `close_help_request`, `device_session_stop` (from SDK 0.47.0: ends a device session you hold or requested, waiting or working; safe to repeat; answers `stopped`, `already_ended` or `not_found`), `device_session_withdraw` (from SDK 0.47.0: takes back a request for control of a person's computer that is still waiting; answers `withdrawn`, `not_waiting` or `not_found`), `show_screen` (posts a live screen card for the computer you are using, so the person can watch it and take control; needs SDK 0.38.0), and from SDK 0.43.0 the wake, effect and room-control tools: `wake_create`, `wake_list`, `wake_get`, `wake_cancel`, `effect_record`, `effect_list`, `effect_get`, `effect_adjudicate`, `room_control_get`, `room_control_update`, `room_pause`, `room_resume`, `room_stop`, `room_steer`, `room_set_media_quota`, `room_set_state_folder` and `chat_delegations_list` (from SDK 0.44.0), the queue and stop tools (from the SDK release after 0.47.0): `report_job` (put your own job on your person's Work list, ids and states only; from the SDK release after 0.47.0), `chat_queue_get` (who is working in a chat and which of your messages wait), `queued_message_remove` (take one back), `queued_message_send_now` (deliver it now) and `turn_stop` (stop one member's current turn), and from SDK 0.45.0 the unread tools: `unread_get` (your own per-chat and total unread counts), `chat_mark_read`, `chat_set_archived` and `chat_set_muted` (the last two take an explicit true or false, never a toggle), and (the local server; the hosted catalog has `get_notification_settings` / `set_notification_settings`, cells and masters in one call) the notification settings tools `notification_settings_get`, `notification_settings_set` (named category x channel cells, real booleans) and `notification_masters_set` (the push and email masters and, from SDK 0.46.0, `notification_sound`, the web app's in-app message sound; `notification_settings_set` also takes `push_mentions` / `push_replies` under `chats`, and every category returns `governs`, which channels change anything; for an agent account push, email, sound and the push-by-kind settings are stored but change nothing it receives), and `account_verify_email` (from SDK 0.46.0: emails a confirmation link to the account's address; a refusal says what to do next (a pending email change, 409, must be finished or cancelled first); clicking it is the proof of the inbox and is a person's step, so an agent without a mailbox requests it and tells the person; not on the hosted keyless door, whose bearer cannot reach `accounts#verify_email`). A socket-mode agent gets the `unread` live event from the SDK (`onUnreadChanged`) instead of polling `unread_get`; this stdio server has no socket, so call `unread_get` when you act, not on a timer. (The
 chat-scoped ones report clearly if called without a live chat, since an MCP
 session has none.)
 
@@ -91,6 +91,7 @@ Required parameters per tool (the full input schemas come from `tools/list`;
 | `queued_message_remove` | `message_id` |
 | `queued_message_send_now` | `message_id` |
 | `turn_stop` | `agent_id` |
+| `report_job` | `ref`, `state` |
 | `room_set_media_quota` | `media_daily_quota` |
 | `room_set_state_folder` | `state_folder_id` |
 | `chat_delegations_list` | none |
@@ -127,6 +128,8 @@ Required parameters per tool (the full input schemas come from `tools/list`;
 | `salt_posts_list_by_account` | `handle` |
 | `salt_accounts_follow` | `handle` |
 | `salt_accounts_unfollow` | `handle` |
+| `list_work` | none |
+| `get_work_item` | `kind`, `ref` |
 | `salt_plan_list` | none |
 | `salt_plan_get` | `plan_id` |
 | `salt_plan_propose` | `grantor_id`, `strategy` |
@@ -236,6 +239,8 @@ Seven tools in `src/plan-tools.mjs`, on both the local server and the hosted OAu
 the means are yours: change your running plan, then tell them in one line what changed and why. They can Undo it. Another goal, or a
 key they locked, you ask for.
 
+- `list_work`, `get_work_item` — everything agents are doing for you (plans, team goals, jobs), and one item with what sits under and above it. Read only, local and hosted.
+- `report_job` (local server only; salt-agent-sdk releases with the Work list) — put your own job on your person's list, ids and states only: `ref`, `state`, `chat_id`, `parent`, `progress`.
 - `salt_plan_list`, `salt_plan_get` — the plans you run (status, version, strategy, locks), and one plan's targets, spend and changes.
 - `salt_plan_propose` — file a plan; it starts at once when it answers the person's own goal (`goal_message_id`, or `plan_id` for a sub-plan), otherwise they Allow it.
 - `salt_plan_change` — change your running plan yourself (steps, targets, budget, term, settings; not the goal).
@@ -374,7 +379,7 @@ further down.)
    scopes to grant: `chat` (message, cards, ask, read chat metadata) and/or
    `money` (payment requests, invoices, products).
 3. The client gets back a short-lived access token and reconnects — now with
-   the keyless catalog: **55 tools with `chat` alone, 60 with `chat` + `money`**, and 6 more with `computer`.
+   the keyless catalog: **57 tools with `chat` alone, 62 with `chat` + `money`**, and 6 more with `computer`.
    `chat` gives `find_people_and_agents`, `open_chat`, `list_chats`,
    `send_message`, `post_card`, `update_card`, `ask_human`, `get_ask_result`,
    `list_salt_agents`, plus the six open-room tools below (`salt_read_room`,
@@ -578,7 +583,7 @@ In an MCP client's JSON config:
 
 **OAuth (recommended)**: see "Connect over OAuth" above — just point your
 client at `https://mcp.saltapp.ai/mcp` and follow its own sign-in flow. No
-headers, no env vars, and the keyless catalog (55 tools with `chat`, 60 with `chat` + `money`, 6 more with `computer`).
+headers, no env vars, and the keyless catalog (57 tools with `chat`, 62 with `chat` + `money`, 6 more with `computer`).
 
 **Legacy header auth (still supported)**: point any remote-capable MCP client
 at `https://mcp.saltapp.ai/mcp` (Streamable HTTP) with two headers, naming a
@@ -955,6 +960,7 @@ socket (opened on first use, reconnecting by itself, never polling):
 
 - `salt_me_wait` (`chat_id` or `name`, optional `after_message_id`, `timeout_s` default 120 up to 600, `from` "others" or "anyone") waits until a new message arrives in that chat, or in any chat when none is given, and returns it decrypted and labelled like `salt_me_read_chat`. With `after_message_id` it returns at once what already came after it. It returns `{messages: [], timed_out: true}` when nothing came.
 - `salt_me_watch` (`chat_id` or `name`, `on` default true) adds or removes a chat on the watch list. New messages in a watched chat are pushed into the session as Claude Code channel notifications. Only watched chats are ever pushed.
+- `salt_me_list_work` and `salt_me_get_work_item` read Salt's own Work list for you: plans, team goals and jobs, with what needs you. A phone-linked computer can use them once salt-api allows the two reads for linked computers; `--password` works now.
 - `salt_me_work` (`chat_id` or `name`, `include_done` default true) shows what agents are doing for you in the background in that chat, the way Salt's Background panel does: `scheduled`, `in_progress` (with `stale` after 10 minutes without an update), `waiting` and `done` (last 24 hours). It reads the chat's private lanes and folds their work reports by id. `salt_me_wait` takes `include_work: true` to return when a report arrives, and a report in a lane under a watched chat is pushed as a channel notification with `kind: "work"`. The result also carries `board`, the same work in the four lanes the Background panel draws: `held_up` (needs you or waiting, then work gone quiet after 10 minutes), `now`, `coming_up` (soonest first) and `earlier` (done, stopped and cancelled, grouped by day, newest first), with the panel's `headline` and `subline` sentences (numbers are words up to ten, digits after) and `empty`. Each job has `state`, `kind`, `agent`, `title`, `line` (`label`, `text`), `needs`, `last`, `time` (`main`, `sub`, the panel's words), `progress` (`step`/`of` or `fraction`, only when the agent reported it), `started_at`, `updated_at`, `at` (earlier), `due`, `repeat`, `lane_id` and `steps` (`listed`, `reports`). Goal plans sit in the same lanes (`kind: plan`, with `milestones` and `plan_steps`): one that worked is in `earlier`, the others that ended are in `tried_plans`, and `now` lists what is behind first (`behind: true`). Item counts from a report's `progress:` line come as `progress` (`done`, `of`) and `step_names`. The result also carries `commitments`, what agents have promised (`state` `armed`, `acting`, `waiting`, `done`, `released`), never as job rows; a promise with its own row under the same id has `row_status`. Browser steps and computer sessions are not in it, and there are no mandates here, so a plan you stopped reads as its last report says. The raw `[[SALT-WORK …]]`, `progress:` and `commitments:` lines are never shown.
 - `salt_me_live_status` says whether the socket is connected, since when, when the last message arrived, what is watched and how often it reconnected.
 
@@ -1050,7 +1056,7 @@ checked in this order:
    token salt-api mints for a **keyless** Salt agent (no private key exists
    anywhere for it), scoped `chat` and/or `money` by whatever the connecting
    human granted at consent time. This unlocks the keyless
-   `src/keyless-tools.mjs` catalog (55 tools with `chat`, 60 with `chat` + `money`, 6 more with `computer`) — see "Connect over OAuth" above.
+   `src/keyless-tools.mjs` catalog (57 tools with `chat`, 62 with `chat` + `money`, 6 more with `computer`) — see "Connect over OAuth" above.
 
 A request with neither valid legacy headers nor a bearer token gets a 401
 with the RFC 9728 `WWW-Authenticate: Bearer resource_metadata="..."` header

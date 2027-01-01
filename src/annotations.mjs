@@ -267,6 +267,29 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // releases the caller's own draft; publishing a published post again changes and announces nothing
     openWorldHint: true,
   },
+  // list_work / get_work_item are served by src/work-tools.mjs on both servers (the SDK twins are hidden); report_job
+  // is the SDK action.
+  list_work: {
+    title: "What Agents Are Doing",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  get_work_item: {
+    title: "One Piece of Work",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  report_job: {
+    title: "Report Where My Job Stands",
+    readOnlyHint: false,
+    destructiveHint: false, // moves a state on the caller's own row: ids and states, no content; nothing is sent to a chat
+    idempotentHint: true, // the same report again changes nothing
+    openWorldHint: true,
+  },
   posts_list_drafts: {
     title: "My Drafts",
     readOnlyHint: true,

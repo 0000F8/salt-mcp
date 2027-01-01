@@ -215,6 +215,36 @@ const LIVE_TOOLS = [
     annotations: { title: "Agents' background work in a Salt chat", ...READ_ANNOTATIONS },
   },
   {
+    name: "salt_me_list_work",
+    title: "What agents are doing for the owner",
+    description:
+      "Salt's own Work list for the signed-in person: plans, team goals and jobs, newest change first, 50 a page, with counts by state. " +
+      "needs_you means the owner has to act (needs says what). A job has no title: Salt cannot read it (salt_me_work reads a chat's job " +
+      `reports). ${DATA_NOTE}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        state: { type: "string", enum: ["open", "closed", "all"], description: "Default open." },
+        chat_id: ID_PROP,
+        cursor: { type: "string", description: "next_cursor from the page before." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "What agents are doing for the owner", ...READ_ANNOTATIONS },
+  },
+  {
+    name: "salt_me_get_work_item",
+    title: "One piece of the owner's work",
+    description: `Reads one item from salt_me_list_work with the work under it and its parent. ${DATA_NOTE}`,
+    inputSchema: {
+      type: "object",
+      properties: { kind: { type: "string", enum: ["plan", "team_goal", "job"] }, ref: { type: "string", description: "The item's ref." } },
+      required: ["kind", "ref"],
+      additionalProperties: false,
+    },
+    annotations: { title: "One piece of the owner's work", ...READ_ANNOTATIONS },
+  },
+  {
     name: "salt_me_live_status",
     title: "Live connection status",
     description: "Says whether the live socket is connected, since when, when the last message arrived, which chats are watched and how many times it reconnected. Opens nothing.",
@@ -887,6 +917,43 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     return live.wait({ chat_id, after_message_id: args.after_message_id === undefined ? null : String(args.after_message_id), timeout_s: timeout, from: args.from ?? "others", include_work: args.include_work === true });
   }
 
+  // ---------- Salt's Work list (GET /api/v1/work) ----------
+
+  // Titles were written by people and agents: labelled like any message text.
+  const labelItem = (item) => item && { ...item, title: item.title ? wrapData(item.title) : item.title };
+
+  async function readWork(path) {
+    const res = await session.request("GET", path);
+    if (res.ok) return res.json();
+    const refusal = await res.json().catch(() => null);
+    if (res.status === 403 && refusal?.code === "linked_device_restricted") {
+      throw new Error(
+        "Salt does not yet let a phone-linked computer read the Work list (salt-api has to allow GET /api/v1/work for linked computers). " +
+          "Until then: run salt-mcp --as-me --password, or open Work on saltapp.ai."
+      );
+    }
+    throw new Error(`Salt answered the Work list with ${res.status}${typeof refusal?.error === "string" ? `: ${refusal.error}` : ""}.`);
+  }
+
+  async function workListTool({ state, chat_id, cursor } = {}) {
+    if (state !== undefined && !["open", "closed", "all"].includes(state)) throw new Error("state must be open, closed or all.");
+    if (chat_id !== undefined && !PLAIN_ID_RE.test(String(chat_id))) throw new Error("chat_id must be a plain Salt id.");
+    const params = new URLSearchParams();
+    if (state) params.set("state", state);
+    if (chat_id) params.set("chat_id", String(chat_id));
+    if (cursor) params.set("cursor", String(cursor));
+    const query = params.toString();
+    const page = await readWork(`/api/v1/work${query ? `?${query}` : ""}`);
+    return { ...page, items: (page.items || []).map(labelItem) };
+  }
+
+  async function workItemTool({ kind, ref } = {}) {
+    if (!["plan", "team_goal", "job"].includes(kind)) throw new Error("kind must be plan, team_goal or job.");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/.test(String(ref ?? ""))) throw new Error("ref is the item's ref from salt_me_list_work.");
+    const page = await readWork(`/api/v1/work/${kind}/${encodeURIComponent(ref)}`);
+    return { item: labelItem(page.item), children: (page.children || []).map(labelItem), parent: labelItem(page.parent) ?? null };
+  }
+
   // ---------- background work (me-work.mjs) ----------
 
   const shapeWork = (r, now) => {
@@ -1095,6 +1162,10 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
         return watchTool(args);
       case "salt_me_work":
         return workTool(args);
+      case "salt_me_list_work":
+        return workListTool(args);
+      case "salt_me_get_work_item":
+        return workItemTool(args);
       case "salt_me_live_status":
         return live.status();
       case "salt_me_queue":

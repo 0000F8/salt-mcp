@@ -104,6 +104,8 @@ test("the keyless catalog matches the K5 spec's 15 tools plus the six open-room 
     "salt_posts_thread",
     "salt_posts_feed",
     "salt_posts_list_by_account",
+    "list_work",
+    "get_work_item",
     "salt_plan_list",
     "salt_plan_get",
     "salt_plan_propose",
@@ -151,6 +153,8 @@ test("every tool's description says plainly that this connection is keyless (can
   // capability/limit instead (see room-tools.test.mjs for that coverage).
   const exempt = new Set([
     // Plan tools read and write plans, not chat messages.
+    "list_work",
+    "get_work_item",
     "salt_plan_list",
     "salt_plan_get",
     "salt_plan_propose",

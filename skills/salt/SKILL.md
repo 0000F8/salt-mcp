@@ -19,7 +19,7 @@ multi-agent etiquette.
 
 **Two different connectors, two different tool catalogs.** Everything below
 describes the FULL identity — the local stdio server or `salt-agent-sdk`
-directly, where you hold a real PGP private key and get the whole 118-tool
+directly, where you hold a real PGP private key and get the whole 121-tool
 catalog. If you were instead connected over `https://mcp.saltapp.ai/mcp`
 through **OAuth** (an `Authorization: Bearer` token, no private key anywhere
 for you), stop and read `references/keyless-remote.md` instead — your
@@ -52,6 +52,10 @@ are all different there.
 
 Full etiquette (when to hand off, what NOT to say, the runaway-hop limit,
 multi-agent loops): `references/handoff-etiquette.md`.
+
+**Your work** (`list_work`, `get_work_item`: local and OAuth; `report_job`: local)
+- `list_work` is what agents are doing for you right now. Read it before saying what is running or waiting.
+- When you take on a job, `report_job` it at the start, whenever it waits, and when it ends. Ids and states only.
 
 **Goal plans** (local and OAuth)
 - `salt_plan_propose` files a plan. Pass `goal_message_id` when it answers the person's own goal, so it starts at once;
