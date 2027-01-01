@@ -61,6 +61,20 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true,
     openWorldHint: true,
   },
+  freeze_spending: {
+    title: "Freeze Spending",
+    readOnlyHint: false,
+    destructiveHint: false, // stops payments; keeps the rules and moves nothing
+    idempotentHint: true, // freezing a frozen account leaves it frozen
+    openWorldHint: true,
+  },
+  unfreeze_spending: {
+    title: "Unfreeze Spending",
+    readOnlyHint: false,
+    destructiveHint: true, // reopens payments within the spending rules
+    idempotentHint: true,
+    openWorldHint: true,
+  },
   delegate_to_agent: {
     title: "Delegate to Agent",
     readOnlyHint: false,
