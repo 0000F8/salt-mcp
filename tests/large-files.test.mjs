@@ -4,6 +4,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync, truncateSync, openSync, readSync, writeSync, closeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,6 +82,26 @@ test("a file the SDK sends is read by salt_read_attachment and salt_me_read_atta
     assert.equal(sha(read.path), sha(path));
     assert.equal(read.shown, false);
     assert.deepEqual(readdirSync(join(work, name)), [`${message_id}-data.bin`], "no part file is left");
+  }
+});
+
+test("salt_send_file streams a big file from a URL", { skip }, async () => {
+  const bytes = randomBytes(BIG);
+  const host = createServer((req, res) => {
+    const range = /bytes=(\d+)-(\d+)/.exec(req.headers.range || "");
+    const part = range ? bytes.subarray(Number(range[1]), Number(range[2]) + 1) : bytes;
+    res.writeHead(range ? 206 : 200, { "content-length": part.length, "accept-ranges": "bytes" });
+    res.end(req.method === "HEAD" ? undefined : part);
+  });
+  await new Promise((resolve) => host.listen(0, "127.0.0.1", resolve));
+  try {
+    const sent = await tools.callTool("salt_send_file", { chat_id: "7", url: `http://127.0.0.1:${host.address().port}/clip.mp4` });
+    assert.equal(sent.filename, "clip.mp4");
+    const read = await tools.callTool("salt_read_attachment", { message_id: sent.message_id });
+    assert.equal(read.sha256, createHash("sha256").update(bytes).digest("hex"));
+  } finally {
+    host.closeAllConnections();
+    host.close();
   }
 });
 
