@@ -28,6 +28,7 @@ import {
   openRetiredPrivateKeys,
   createMessageDecryptor,
 } from "./me-crypto.mjs";
+import { INLINE_MAX_CIPHERTEXT_BYTES } from "./files.mjs";
 import { LINK_FIRST, LinkError } from "./me-link.mjs";
 
 export const DEFAULT_HOST = "https://saltapp.ai";
@@ -204,10 +205,28 @@ export function createMeSession({ host = DEFAULT_HOST, email = null, readEmail, 
   }
 
   /** An inline file's ciphertext (salt-api serves only small ones here; larger go by attachment_url). */
-  async function getBytes(path) {
+  async function getBytes(path, maxBytes = INLINE_MAX_CIPHERTEXT_BYTES) {
     const res = await request("GET", path, { as: "bytes" });
     if (!res.ok) throw failFor(res, path);
-    return Buffer.from(await res.arrayBuffer());
+    const declared = Number(res.headers.get("content-length"));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new MeError(`That inline attachment is larger than ${Math.floor(maxBytes / (1024 * 1024))} MB; not downloading it.`, { kind: "too_large" });
+    }
+    const reader = res.body?.getReader();
+    if (!reader) return Buffer.from(await res.arrayBuffer());
+    const pieces = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new MeError(`That inline attachment is larger than ${Math.floor(maxBytes / (1024 * 1024))} MB; not downloading it.`, { kind: "too_large" });
+      }
+      pieces.push(value);
+    }
+    return Buffer.concat(pieces, total);
   }
 
   // Link mode: the stored link, or a new one started (which asks the owner to scan it, so this throws).

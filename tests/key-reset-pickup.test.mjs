@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { loadOpenpgp } from "../src/local-decrypt.mjs";
 import { createLinkClient, hostSlug } from "../src/me-link.mjs";
 import { createMeSession } from "../src/me-session.mjs";
+import { INLINE_MAX_CIPHERTEXT_BYTES } from "../src/files.mjs";
 import { encryptForKeys } from "../src/me-crypto.mjs";
 
 const HOST = "https://salt.test";
@@ -186,4 +187,28 @@ test("409 pickup_required with a refused pickup does not loop: the send fails af
   await t.pend(t.v2([entry(t.stranger, 2, true), entry(t.oldK, 1, false)]), [t.stranger]);
   await assert.rejects(session.post("/api/v1/messages", { chat_id: "c", message: "hi" }), (e) => e.status === 409);
   assert.equal(t.st.posts, 1);
+});
+
+test("an inline file's download is capped, by its declared length and by what actually arrives", async () => {
+  const t = await setup();
+  let answer;
+  const fetchImpl = async (url, init) => (String(url).endsWith("/attachment") ? answer() : t.fetchImpl(url, init));
+  const session = createMeSession({ host: HOST, fetchImpl, linkClient: t.linkClient });
+  const get = () => session.getBytes("/api/v1/messages/m1/attachment");
+
+  answer = () => new Response(new Uint8Array(3), { headers: { "content-length": String(INLINE_MAX_CIPHERTEXT_BYTES + 1) } });
+  await assert.rejects(get(), (e) => e.kind === "too_large");
+
+  const piece = new Uint8Array(1024 * 1024);
+  let sent = 0;
+  let cancelled = false;
+  answer = () => new Response(new ReadableStream({
+    pull(c) { sent += piece.length; c.enqueue(piece); },
+    cancel() { cancelled = true; },
+  }));
+  await assert.rejects(get(), (e) => e.kind === "too_large");
+  assert.ok(cancelled && sent <= INLINE_MAX_CIPHERTEXT_BYTES + 3 * piece.length, "stopped reading at the cap");
+
+  answer = () => new Response(new Uint8Array([1, 2, 3]));
+  assert.deepEqual(await get(), Buffer.from([1, 2, 3]));
 });

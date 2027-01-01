@@ -12,7 +12,7 @@ import sdk from "salt-agent-sdk";
 import { createLocalHandlers } from "../src/index.mjs";
 import { createMeHandlers, DATA_LABEL } from "../src/me-tools.mjs";
 import { decryptAttachmentBytes } from "../src/me-crypto.mjs";
-import { STREAMS, INLINE_MAX_BYTES, sizeText } from "../src/files.mjs";
+import { STREAMS, INLINE_MAX_BYTES, INLINE_MAX_CIPHERTEXT_BYTES, presentAttachment, sizeText } from "../src/files.mjs";
 import { startFakeSalt, keypair, PART_BYTES } from "./support/fake-salt-files.mjs";
 
 const BIG = INLINE_MAX_BYTES + 3 * 1024 * 1024 + 7;
@@ -214,4 +214,12 @@ test("the tools say the sizes the SDK carries", { skip }, () => {
     const { description } = handlers.listTools().find((t) => t.name === name);
     assert.ok(description.includes(inline) && description.includes(sizeText(sdk.MAX_STREAM_BYTES)), `${name}: ${description}`);
   }
+});
+
+test("an unstreamed attachment that is over the inline limit is refused, claimed or actual", async () => {
+  const open = (meta, inlineBytes) => presentAttachment({ messageId: "m-over", meta, info: {}, inlineBytes, saveDir: join(work, "over") });
+  let fetched = false;
+  await assert.rejects(open({ filename: "x.bin", size: INLINE_MAX_BYTES + 1 }, async () => ((fetched = true), Buffer.alloc(1))), /not streamed but claims/);
+  assert.equal(fetched, false, "refused before anything is downloaded");
+  await assert.rejects(open({ filename: "x.bin", size: 1 }, async () => Buffer.alloc(INLINE_MAX_CIPHERTEXT_BYTES + 1)), /inline attachment is .*cannot be opened safely/);
 });

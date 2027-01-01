@@ -13,6 +13,7 @@ import sdk from "salt-agent-sdk";
 import { McpImageResult } from "./tool-result.mjs";
 
 export const INLINE_MAX_BYTES = sdk.MAX_ATTACHMENT_BYTES;
+export const INLINE_MAX_CIPHERTEXT_BYTES = INLINE_MAX_BYTES + 16; // one inline ciphertext: plaintext + GCM tag
 /** False with a salt-agent-sdk from before large files: only files up to INLINE_MAX_BYTES work then. */
 export const STREAMS = typeof sdk.downloadDecrypted === "function";
 
@@ -122,6 +123,10 @@ export async function presentAttachment({ messageId, meta, info, inlineBytes, do
   const dir = saveDir ? resolve(String(saveDir)) : join(filesDir(), String(messageId));
   const dest = join(dir, saveDir ? `${messageId}-${safeName(meta.filename)}` : safeName(meta.filename));
 
+  if (meta.v === undefined && meta.size > INLINE_MAX_BYTES) {
+    throw new Error(`This attachment is not streamed but claims ${sizeText(meta.size)}; it cannot be opened safely.`);
+  }
+
   let bytes; // set for an inline file
   let size;
   let sha256;
@@ -133,6 +138,9 @@ export async function presentAttachment({ messageId, meta, info, inlineBytes, do
     ({ size, sha256 } = await inFlight.get(dest));
   } else {
     bytes = await inlineBytes();
+    if (bytes.length > INLINE_MAX_CIPHERTEXT_BYTES) {
+      throw new Error(`This inline attachment is ${sizeText(bytes.length)}; it cannot be opened safely.`);
+    }
     size = bytes.length;
     sha256 = createHash("sha256").update(bytes).digest("hex");
   }
