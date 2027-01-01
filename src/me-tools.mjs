@@ -22,7 +22,7 @@ import { toolResult, McpImageResult } from "./tool-result.mjs";
 import { GUEST_NEXT_STEP } from "./work-tools.mjs";
 import sdk from "salt-agent-sdk";
 import { presentAttachment, sizeText, READ_SIZE_NOTE, INLINE_MAX_BYTES } from "./files.mjs";
-import { cleanMessageText, previewText } from "./me-markers.mjs";
+import { cleanMessageText, previewText, WORK_CANCEL_RE } from "./me-markers.mjs";
 import { buildGuard, guardBody, sendWithFreshKeys } from "./send-guard.mjs";
 import { createLive } from "./me-live.mjs";
 import { parseWorkReport, backgroundSections, backgroundBoard, commitmentsOf, COMMITMENTS_ID, STALE_AFTER_MS } from "./me-work.mjs";
@@ -1088,7 +1088,13 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
       const batch = Array.isArray(page?.messages) ? page.messages : [];
       let found = 0;
       for (const m of batch) {
-        if (m.event_type || (meId() && (m.created_by === meId() || m.user?.id === meId()))) continue;
+        if (m.event_type) continue;
+        if (meId() && (m.created_by === meId() || m.user?.id === meId())) {
+          // Your own cancel message says who cancelled (me-work.mjs collectReports); nothing else of yours is read.
+          const cancelOf = WORK_CANCEL_RE.exec(String((await rawBodyOf(m).catch(() => "")) || ""))?.[1];
+          if (cancelOf) items.push({ id: String(m.id ?? m.message_id), laneId, at: Date.parse(m.created_at || 0) || messageTime(m), cancelOf, isOwn: true });
+          continue;
+        }
         // The web reads work on AGENT lanes only: a person's forged report is not work.
         if ((m.user || laneUsers.get(m.created_by))?.account_type !== "Agent") continue;
         const report = parseWorkReport(await rawBodyOf(m).catch(() => null), { plans: true });

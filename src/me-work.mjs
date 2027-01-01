@@ -18,6 +18,8 @@
 // bodies. Their lines are dropped from a detail and a report of the rules kinds is not returned. There are no mandates
 // here, so a plan the person stopped still reads as its last report says.
 
+import { previewText } from "./me-markers.mjs";
+
 export const WORK_STATUSES = ["running", "waiting", "done", "failed", "scheduled", "cancelled", "stuck"];
 export const WORK_NEEDS = ["card", "payment", "mandate", "human"];
 export const STALE_AFTER_MS = 10 * 60 * 1000;
@@ -324,7 +326,13 @@ export function collectReports(items = []) {
         stream,
       });
     });
-  return [...byWork.values()];
+  const sent = items.filter((i) => i?.isOwn && i.cancelOf);
+  return [...byWork.values()].map((r) => {
+    if (r.status !== "cancelled") return r;
+    const over = (s, n) => ["scheduled", "done", "failed"].includes(s.status) || (s.status === "cancelled" && r.stream.slice(n + 1).some((x) => x.status !== "cancelled"));
+    const spent = Math.max(0, ...r.stream.filter(over).map((s) => s.at));
+    return sent.some((i) => i.laneId === r.laneId && i.cancelOf === r.id && i.at >= spent && i.at <= r.updatedAt) ? { ...r, cancelledByYou: true } : r;
+  });
 }
 
 /** Scheduled / running (stale after 10 min) / waiting / done, newest first. `waiting` includes plain questions, flagged by `stuck`. */
@@ -579,11 +587,23 @@ const runningJob = (item, now) => {
 
 const scheduledJob = (item, now) => job(item, { state: "scheduled", time: comingTime(item.due, now) });
 
+// What a cancelled report says about why: the first plain line of its last detail, else its last title when that is not the
+// job's name again or a reminder's own fixed line. Words only, no markdown.
+const NOT_PROSE_RE = /^([a-z_]+:\s*[[{]|question_message_id:|\[\[|[{[]|[-*\u2022]\s|\d+[.)]\s)/;
+const REMINDER_RE = /^(Reminder sent|Reminder cancelled|Reminder could not be sent)$|^Wake: /;
+const cancelSaid = (item) => {
+  const last = (item.stream || []).slice(-1)[0];
+  const why = !last || REMINDER_RE.test(last.title) ? "" : String(last.detail || "").split("\n").map((l) => l.trim())
+    .find((l) => l && l !== "Reminded the agent" && l !== last.title && !NOT_PROSE_RE.test(l));
+  const said = (text) => (differs(previewText(text), previewText(item.title)) ? previewText(text) : "");
+  return said(String(why || "").slice(0, 600)) || (REMINDER_RE.test(item.outcome || "") ? "" : said(item.outcome));
+};
+
 const earlierJob = (item) => {
   const failed = item.status === "failed";
   const cancelled = item.status === "cancelled";
   const outcome = differs(item.outcome, item.title) ? item.outcome : "";
-  const text = cancelled ? "You cancelled it. It will not run again." : failed ? `Stopped.${outcome ? ` ${outcome}` : ""}` : outcome || "Finished.";
+  const text = cancelled ? (item.cancelledByYou ? "You cancelled it. It will not run again." : cancelSaid(item) || "Cancelled.") : failed ? `Stopped.${outcome ? ` ${outcome}` : ""}` : outcome || "Finished.";
   const took = span(Math.max(0, item.updatedAt - (item.startedAt || item.updatedAt)));
   return job(item, {
     state: cancelled ? "cancelled" : failed ? "failed" : "done",

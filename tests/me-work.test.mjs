@@ -211,7 +211,7 @@ test("board: earlier is grouped by day, newest first, with the outcome words", (
   assert.deepEqual(b.earlier.map((g) => [g.day, g.jobs.map((j) => j.title)]), [["Today", ["Ask B", "Ask C"]], ["Yesterday", ["Ask D", "Ask A"]]]);
   assert.equal(b.earlier[0].date, "2026-11-28");
   assert.equal(b.earlier[0].jobs[0].state, "failed");
-  assert.equal(b.earlier[0].jobs[1].line.text, "You cancelled it. It will not run again.");
+  assert.equal(b.earlier[0].jobs[1].line.text, "Cancelled.");
   assert.equal(b.earlier[1].jobs[1].line.text, "Sent the report");
   assert.equal(b.earlier[1].jobs[1].steps.reports, 2);
 });
@@ -330,4 +330,16 @@ test("salt_me_work returns commitments, step names and plans, every agent-writte
   assert.deepEqual(grow.milestones, [{ name: D("Write"), state: null, due: null }]);
   assert.deepEqual(res.board.tried_plans, []);
   assert.ok(!JSON.stringify(res).includes("commitments: ["), "no raw data line");
+});
+
+test("board: a cancelled job says who cancelled only when your cancel is on record", () => {
+  const now = new Date(2026, 10, 28, 12, 0, 0).getTime();
+  const t = (m) => now - (60 - m) * 60000;
+  const cancel = (m, id = "a") => ({ id: `mine-${m}`, laneId: "L", at: t(m), cancelOf: id, isOwn: true });
+  const line = (items) => boardOf(items, now).earlier[0].jobs[0].line.text;
+  const job = (extra) => [rep("a", "running", "Draw the map", t(1)), rep("a", "cancelled", "Draw the map", t(10), extra)];
+  assert.equal(line([...job(), cancel(5)]), "You cancelled it. It will not run again.");
+  assert.equal(line(job({ detail: "Openrouter refused the paid call." })), "Openrouter refused the paid call.");
+  assert.equal(line(job()), "Cancelled.");
+  assert.equal(line([rep("a", "scheduled", "Draw the map", t(1)), cancel(2), rep("a", "scheduled", "Draw the map", t(4)), rep("a", "cancelled", "Draw the map", t(10))]), "Cancelled.", "a cancel spent on an earlier run");
 });

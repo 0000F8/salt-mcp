@@ -19,7 +19,7 @@ const PAGE_CONTEXT_MARKER_RE =
 const ORPHAN_PAGE_TOKEN_RE = /\[\[\/?SALT-PAGE[^\]]*\]\]\n?/g;
 const ASK_CONTEXT_RE = /^\[\[SALT-CONTEXT[^\n]*(?:\n|$)/;
 const WORK_MARKER_RE = /^\[\[SALT-WORK ([^\]\n]*)\]\]\n?/;
-const WORK_CANCEL_RE = /^\[\[SALT-WORK-CANCEL id=([A-Za-z0-9_-]{1,64})\]\]\n?$/;
+export const WORK_CANCEL_RE = /^\[\[SALT-WORK-CANCEL id=([A-Za-z0-9_-]{1,64})\]\]\n?$/;
 const CHARACTER_ASK_MARKER_RE = /^\[\[SALT-CHARACTER-ASK(?: mode=(?:draw|again|tweak|refine))?(?: for=me)?\]\][ \t]*\n?/;
 const CHARACTER_CURRENT_RE = /\n?\[\[SALT-CHARACTER-CURRENT\]\][\s\S]*$/;
 const CHARACTER_DRAWN_RE = /^\[\[SALT-CHARACTER-DRAWN for=me\]\][ \t]*\n?/;
