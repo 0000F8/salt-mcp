@@ -93,6 +93,8 @@ const TOOLS = [
   },
 ];
 
+export const GUEST_NEXT_STEP = "This is a guest account: create a full account, or connect one, then call again.";
+
 export const WORK_TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
 
 export const WORK_TOOL_METADATA = TOOLS.map(({ run, ...meta }) => meta);
@@ -104,5 +106,10 @@ export function toWorkMcpTools() {
 export async function runWorkTool(name, input, { request }) {
   const tool = TOOLS.find((t) => t.name === name);
   if (!tool) throw new Error(`Unknown work tool "${name}".`);
-  return tool.run(input || {}, request);
+  try {
+    return await tool.run(input || {}, request);
+  } catch (err) {
+    if (/guest_restricted|Create a free account/.test(err?.message || "")) throw new Error(`${err.message} ${GUEST_NEXT_STEP}`);
+    throw err;
+  }
 }

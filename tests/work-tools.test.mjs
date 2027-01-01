@@ -86,3 +86,13 @@ test("salt_me_stop_work_item posts as the owner, is off in read-only, and passes
   const ro = createMeHandlers({ session, readOnly: true, host: "https://example.invalid" });
   await assert.rejects(ro.callTool("salt_me_stop_work_item", { ref: "j1" }), /read-only|Unknown tool/);
 });
+
+test("a guest's refusal carries the next step, on the shared tools and as-me", async () => {
+  const request = async () => { throw new Error("Salt API GET /api/v1/work -> 403: Create a free account to do that."); };
+  await assert.rejects(runWorkTool("list_work", {}, { request }), /guest account/);
+  const reply = { ok: false, status: 403, json: async () => ({ code: "guest_restricted", error: "Create a free account to do that." }) };
+  const me = createMeHandlers({ session: { request: async () => reply }, host: "https://example.invalid" });
+  for (const [name, args] of [["salt_me_list_work", {}], ["salt_me_get_work_item", { kind: "job", ref: "j" }], ["salt_me_stop_work_item", { ref: "j" }]]) {
+    await assert.rejects(me.callTool(name, args), /guest account/);
+  }
+});

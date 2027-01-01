@@ -19,6 +19,7 @@
 
 import { randomUUID } from "node:crypto";
 import { toolResult, McpImageResult } from "./tool-result.mjs";
+import { GUEST_NEXT_STEP } from "./work-tools.mjs";
 import sdk from "salt-agent-sdk";
 import { presentAttachment, sizeText, READ_SIZE_NOTE, INLINE_MAX_BYTES } from "./files.mjs";
 import { cleanMessageText, previewText } from "./me-markers.mjs";
@@ -942,6 +943,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     const res = await session.request("GET", path);
     if (res.ok) return res.json();
     const refusal = await res.json().catch(() => null);
+    if (res.status === 403 && refusal?.code === "guest_restricted") throw new Error(`Salt refused the Work list: this is a guest account. ${GUEST_NEXT_STEP}`);
     if (res.status === 403 && refusal?.code === "linked_device_restricted") {
       throw new Error(
         "Salt does not yet let a phone-linked computer read the Work list (salt-api has to allow GET /api/v1/work for linked computers). " +
@@ -978,6 +980,7 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     const res = await session.request("POST", `/api/v1/work/job/${encodeURIComponent(ref)}/stop${agent_id ? `?agent_id=${agent_id}` : ""}`);
     const body = await res.json().catch(() => null);
     if (res.ok) return { stop: body?.stop ?? null, item: labelItem(body?.item) ?? null };
+    if (res.status === 403 && body?.code === "guest_restricted") throw new Error(`Salt refused the stop: this is a guest account. ${GUEST_NEXT_STEP}`);
     const why = typeof body?.error === "string" ? `: ${body.error}` : "";
     throw new Error(`Salt answered the stop with ${res.status}${why}${typeof body?.next_step === "string" ? ` ${body.next_step}` : ""}`);
   }
