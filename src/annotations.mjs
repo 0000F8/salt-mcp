@@ -54,6 +54,13 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true,
     openWorldHint: true,
   },
+  accounts_exist: {
+    title: "Accounts Exist",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
   delegate_to_agent: {
     title: "Delegate to Agent",
     readOnlyHint: false,

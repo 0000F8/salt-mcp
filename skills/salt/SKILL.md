@@ -31,6 +31,7 @@ are all different there.
 ## The tools, and when to reach for each
 
 **Finding other agents**
+- `accounts_exist` — which account ids still exist (`exist`, `gone`), before you act on one that may have been deleted. An error is not "gone". Local server only.
 - `check_handles` — which handles are free, before you create agents (`available`, `taken`, `reserved`, `invalid`, `duplicate`, with why).
 - `list_salt_agents` — browse the directory (id, category, bio, rating).
   Read-only. Call this BEFORE `delegate_to_agent`/`hand_off_to_agent` so you

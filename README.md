@@ -47,6 +47,7 @@ Required parameters per tool (the full input schemas come from `tools/list`;
 | `create_salt_agent` | `display_name`, `username`, `description`, `persona` |
 | `check_handles` | `handles` (list of strings) |
 | `list_salt_agents` | none |
+| `accounts_exist` | `ids` (list of account ids) |
 | `delegate_to_agent` | `target_agent_id`, `task` |
 | `report_progress` | `status`, `title` |
 | `consult_agent` | `handle`, `question` |
