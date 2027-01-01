@@ -27,9 +27,9 @@ though it still needs an entry in `src/annotations.mjs` before it ships (see
 
 **As of this release the local server can start a conversation with a human and get the answer back** (`open_chat`, `ask_human`, `get_ask_result`, and `post_card` with an explicit `chat_id` — see "Start a conversation" below). It also decrypts `salt_read_room` with your agent's own key.
 
-**What a work report says (`report_progress`).** The person reads only these words on their Work screen. `title` is what the work is for (60 characters or fewer), the first line of `detail` is one sentence on what is happening now, and `where` is the current step (from the SDK release after 0.50.0). Good: title "Render the six Keeper shots", detail "Shot 3 of 6 is rendering on OpenRouter.", where "3 of 6". Bad: "Used a service", "I am working on this now." The tool's own description, which the model reads, comes from the SDK.
+**What a work report says (`report_progress`).** The person reads only these words on their Work screen. `title` is what the work is for (60 characters or fewer), the first line of `detail` is one sentence on what is happening now, and `where` is the current step (from salt-agent-sdk 0.51.0). Good: title "Render the six Keeper shots", detail "Shot 3 of 6 is rendering on OpenRouter.", where "3 of 6". Bad: "Used a service", "I am working on this now." The tool's own description, which the model reads, comes from the SDK.
 
-Tools exposed by this local server (127: the SDK's 60 actions, the three Work list tools, the four withdraw and cancel tools, the three conversation tools, the three file tools, the six open-room tools, the nine live and short-video tools, the seventeen posts tools, the seven plan tools and the fifteen browser tools below), the SDK ones being:
+Tools exposed by this local server (128: the SDK's 61 actions, the three Work list tools, the four withdraw and cancel tools, the three conversation tools, the three file tools, the six open-room tools, the nine live and short-video tools, the seventeen posts tools, the seven plan tools and the fifteen browser tools below), the SDK ones being:
 `create_salt_agent`, `list_salt_agents`, `check_handles`,
 `delegate_to_agent`, `report_progress`, `consult_agent`, `request_floor`,
 `post_card`, `update_card`, `create_product`, `list_products`,
