@@ -8,8 +8,8 @@
 // 1. LEGACY header auth (unchanged): X-Salt-Api-Key + X-Salt-App-Id name one
 //    long-lived Salt agent identity per request, and the tool catalog is
 //    HOSTED_TOOLS -- a small, api-key-only, chat-free slice of
-//    salt-agent-sdk's action layer (list_salt_agents, list_products,
-//    create_product), plus report_job, withdraw_mandate,
+//    salt-agent-sdk's action layer (check_handles, list_salt_agents,
+//    list_products, create_product), plus report_job, withdraw_mandate,
 //    withdraw_tune_request, withdraw_access_request and cancel_transfer_request (ids only, no key
 //    material). See callerFromHeaders/buildLegacyServer.
 //
@@ -91,7 +91,7 @@ const { version: PACKAGE_VERSION } = JSON.parse(
 // src/keyless-tools.mjs for the OAuth path's much larger keyless catalog.
 // Exported (and re-checked in tests/annotations.test.mjs) so a change here
 // is what a test diffs against, not a second hand-maintained list.
-export const HOSTED_TOOLS = new Set(["list_salt_agents", "list_products", "create_product"]);
+export const HOSTED_TOOLS = new Set(["check_handles", "list_salt_agents", "list_products", "create_product"]);
 
 // Also on the api-key path, from this server's own modules rather than the SDK: ids only, no key material.
 const API_KEY_TOOLS = [REPORT_JOB_METADATA, ...TAKEBACK_TOOL_METADATA];

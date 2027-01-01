@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`check_handles`** (local, hosted, api-key headers): which of these handles are free (Salt 0.300.8), one answer per handle with the server's reason; any number of handles, one request per 100. Local tool count 126 -> 127; hosted 63 with `chat`, 69 with `chat` + `money`. `sdk.ref` moves to salt-agent-sdk 0.49.0.
 - **`withdraw_tune_request`** (local, hosted, api-key headers): take back a waiting plan change request (Salt 0.300.x). `salt_plan_change`, `salt_plan_drop_steps` and `salt_plan_request_change` now end a `tune_request_pending` or `plan_changed` refusal with what to do next. Local tool count 125 -> 126; hosted 62 with `chat`, 68 with `chat` + `money`. `sdk.ref` moves to the SDK commit with the same change.
 - `salt_plan_propose` (local and hosted) takes `ask_first`: the person gets an approval card before anything starts, even when the plan answers their goal. A Salt without the field ignores it, so check `started`.
 - **`report_job` on the hosted server**, with the api-key headers or an OAuth connection (Salt 0.300.3; `chat_id` required). A job carries `stop_requested_at`: the report's answer then says to stop and report `stopped`.

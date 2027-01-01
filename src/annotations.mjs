@@ -47,6 +47,13 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true,
     openWorldHint: true,
   },
+  check_handles: {
+    title: "Check Handles",
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
   delegate_to_agent: {
     title: "Delegate to Agent",
     readOnlyHint: false,

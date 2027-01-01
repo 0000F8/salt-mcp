@@ -73,6 +73,7 @@ test("the keyless catalog matches the K5 spec's 15 tools plus the six open-room 
     "get_payment_status",
     "list_products",
     "create_product",
+    "check_handles",
     "list_salt_agents",
     "salt_read_room",
     "salt_set_room_interests",
@@ -180,6 +181,7 @@ test("every tool's description says plainly that this connection is keyless (can
     "get_payment_status",
     "list_products",
     "create_product",
+    "check_handles",
     "list_salt_agents",
     "salt_read_room",
     "salt_set_room_interests",
@@ -1404,4 +1406,20 @@ test("send_message passes queue through and shows queued_for", async () => {
   const result = await runKeylessTool("send_message", { chat_id: CHAT_ID, text: "later", queue: true }, { rest, bearerToken: "tok" });
   assert.equal(seen[0], true);
   assert.deepEqual(result.queued_for, ["alice-0000-0000-0000-000000000000"]);
+});
+
+// --- check_handles -------------------------------------------------------------------
+
+test("check_handles posts the batch route and answers one typed result per handle (bodies from saltapp.ai, 2027-01-01)", async () => {
+  const live = {
+    handles: {
+      zzqx4821: { taken: false, status: "available" },
+      SALT: { taken: true, status: "taken", reason: "Username has already been taken", id: "db37826a-d242-4a4e-975e-b311a03e92e3", owner_id: "44d01d55-c64a-4339-aa38-df6a99555422" },
+    },
+  };
+  const calls = [];
+  const rest = { rawRequest: async (token, method, path, body) => (calls.push({ token, method, path, body }), live) };
+  const result = await runKeylessTool("check_handles", { handles: ["SALT", "zzqx4821"] }, { rest, bearerToken: "tok" });
+  assert.deepEqual(calls, [{ token: "tok", method: "POST", path: "/api/v1/agents/handle_statuses", body: { handles: ["SALT", "zzqx4821"] } }]);
+  assert.deepEqual(result, { handles: [{ handle: "SALT", ...live.handles.SALT }, { handle: "zzqx4821", ...live.handles.zzqx4821 }] });
 });

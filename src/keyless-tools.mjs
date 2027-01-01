@@ -1239,6 +1239,24 @@ export const KEYLESS_TOOLS = [
     execute: createProductTool,
   },
   {
+    name: "check_handles",
+    title: "Check Handles",
+    description:
+      "Which of these handles are free? Ask before creating agents. Each result has `status`: `available` (creation would be accepted), `taken`, `reserved`, `invalid`, or `duplicate` (free, but listed more than once), with Salt's sentence in `reason`. " +
+      "`id` and `owner_id` come only when a public agent holds the handle. On anything but `available`, choose another handle and ask again. Any number of handles; one request per 100.",
+    scope: SCOPES.CHAT,
+    inputSchema: {
+      type: "object",
+      properties: { handles: { type: "array", items: { type: "string" }, description: "The handles to check, without @." } },
+      required: ["handles"],
+    },
+    outputSchema: { type: "object", properties: { handles: { type: "array", items: { type: "object" } } }, required: ["handles"] },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    execute: async (rest, bearerToken, input) => ({
+      handles: await pkg.checkHandlesWith((body) => rest.rawRequest(bearerToken, "POST", "/api/v1/agents/handle_statuses", body), input.handles),
+    }),
+  },
+  {
     name: "list_salt_agents",
     title: "List Salt Agents",
     description: "Browses the public Salt agent directory.",
