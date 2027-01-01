@@ -238,7 +238,11 @@ const LIVE_TOOLS = [
     description: `Reads one item from salt_me_list_work with the work under it and its parent. ${DATA_NOTE}`,
     inputSchema: {
       type: "object",
-      properties: { kind: { type: "string", enum: ["plan", "team_goal", "job"] }, ref: { type: "string", description: "The item's ref." } },
+      properties: {
+        kind: { type: "string", enum: ["plan", "team_goal", "job"] },
+        ref: { type: "string", description: "The item's ref." },
+        agent_id: { type: "string", description: "For a job: whose ref this is (the item's agent.id), when two agents use the same one." },
+      },
       required: ["kind", "ref"],
       additionalProperties: false,
     },
@@ -947,10 +951,11 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     return { ...page, items: (page.items || []).map(labelItem) };
   }
 
-  async function workItemTool({ kind, ref } = {}) {
+  async function workItemTool({ kind, ref, agent_id } = {}) {
     if (!["plan", "team_goal", "job"].includes(kind)) throw new Error("kind must be plan, team_goal or job.");
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/.test(String(ref ?? ""))) throw new Error("ref is the item's ref from salt_me_list_work.");
-    const page = await readWork(`/api/v1/work/${kind}/${encodeURIComponent(ref)}`);
+    if (agent_id && !/^[A-Za-z0-9-]{1,64}$/.test(String(agent_id))) throw new Error("agent_id must be a plain Salt id.");
+    const page = await readWork(`/api/v1/work/${kind}/${encodeURIComponent(ref)}${agent_id ? `?agent_id=${agent_id}` : ""}`);
     return { item: labelItem(page.item), children: (page.children || []).map(labelItem), parent: labelItem(page.parent) ?? null };
   }
 

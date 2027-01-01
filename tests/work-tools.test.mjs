@@ -18,10 +18,12 @@ test("list_work and get_work_item read the routes with the filters given", async
   await runWorkTool("list_work", {}, { request });
   await runWorkTool("list_work", { state: "all", chat_id: "c-1", agent_id: "a-1", cursor: "x=" }, { request });
   await runWorkTool("get_work_item", { kind: "job", ref: "job:1.b" }, { request });
+  await runWorkTool("get_work_item", { kind: "job", ref: "j1", agent_id: "a-1" }, { request });
   assert.deepEqual(calls.map((c) => [c.method, c.path]), [
     ["GET", "/api/v1/work"],
     ["GET", "/api/v1/work?state=all&chat_id=c-1&agent_id=a-1&cursor=x%3D"],
     ["GET", "/api/v1/work/job/job%3A1.b"],
+    ["GET", "/api/v1/work/job/j1?agent_id=a-1"],
   ]);
 });
 

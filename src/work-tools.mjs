@@ -52,14 +52,20 @@ const TOOLS = [
       "Unknown and not yours are the same not_found.",
     inputSchema: {
       type: "object",
-      properties: { kind: { type: "string", enum: KINDS }, ref: { type: "string", description: "The item's ref, from list_work." } },
+      properties: {
+        kind: { type: "string", enum: KINDS },
+        ref: { type: "string", description: "The item's ref, from list_work." },
+        agent_id: { type: "string", description: "For a job: a ref is one agent's own, so give the item's agent.id. Without it the one updated last answers." },
+      },
       required: ["kind", "ref"],
     },
     run: async (i, req) => {
       if (!KINDS.includes(i.kind)) throw new Error(`kind is one of ${KINDS.join(", ")}.`);
       const ref = typeof i.ref === "string" ? i.ref.trim() : "";
       if (!REF_RE.test(ref)) throw new Error("ref is the item's ref from list_work.");
-      return req("GET", `/api/v1/work/${i.kind}/${encodeURIComponent(ref)}`);
+      if (i.agent_id && !ID_RE.test(String(i.agent_id))) throw new Error("agent_id must be a plain Salt id.");
+      const query = i.agent_id ? `?agent_id=${i.agent_id}` : "";
+      return req("GET", `/api/v1/work/${i.kind}/${encodeURIComponent(ref)}${query}`);
     },
   },
 ];
