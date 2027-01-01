@@ -68,7 +68,7 @@ test("tools: salt_me_send is present by default and absent with --read-only; eve
   assert.ok(names(withSend).includes("salt_me_send"));
   for (const tool of withSend.listTools()) {
     assert.ok(tool.annotations && typeof tool.annotations.readOnlyHint === "boolean", `${tool.name} has annotations`);
-    assert.equal(tool.annotations.readOnlyHint, !/^salt_me_(send|tap|queue_remove|queue_send_now|stop_turn)$/.test(tool.name), tool.name);
+    assert.equal(tool.annotations.readOnlyHint, !/^salt_me_(send|tap|queue_remove|queue_send_now|stop_turn|stop_work_item)$/.test(tool.name), tool.name);
   }
   const desc = withSend.listTools().find((t) => t.name === "salt_me_send").description;
   assert.match(desc, /immediately as the signed-in person/);
@@ -399,7 +399,7 @@ test("over MCP: results are JSON text with structuredContent, an image comes bac
   const world = await makeWorld();
   const { client, close } = await connect(world);
   const tools = (await client.listTools()).tools;
-  assert.equal(tools.length, 17);
+  assert.equal(tools.length, 18);
   const list = await client.callTool({ name: "salt_me_list_chats", arguments: {} });
   assert.equal(JSON.parse(textOf(list)).length, 4);
   const pic = await client.callTool({ name: "salt_me_read_attachment", arguments: { message_id: world.attachmentMessages.pic.id } });

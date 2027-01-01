@@ -35,13 +35,21 @@ test("a bad kind, ref, state or id never reaches Salt", async () => {
   assert.equal(calls.length, 0);
 });
 
-test("both are read-only, on the hosted catalog with chat scope, and listed once locally", () => {
+test("stop_work_item posts the stop and is a write", async () => {
+  const { calls, request } = recorder();
+  await runWorkTool("stop_work_item", { ref: "job:1", agent_id: "a-1" }, { request });
+  await assert.rejects(runWorkTool("stop_work_item", { ref: "../a" }, { request }));
+  assert.deepEqual(calls.map((c) => [c.method, c.path]), [["POST", "/api/v1/work/job/job%3A1/stop?agent_id=a-1"]]);
+  assert.equal(KEYLESS_TOOLS.find((t) => t.name === "stop_work_item").annotations.readOnlyHint, false);
+});
+
+test("the reads are read-only; all are on the hosted catalog with chat scope, and listed once locally", () => {
   for (const name of WORK_TOOL_NAMES) {
     const tool = KEYLESS_TOOLS.find((t) => t.name === name);
     assert.ok(tool, name);
     assert.equal(tool.scope, "chat");
-    assert.equal(tool.annotations.readOnlyHint, true);
-    assert.equal(TOOL_ANNOTATIONS[name].readOnlyHint, true);
+    assert.equal(tool.annotations.readOnlyHint, name !== "stop_work_item");
+    assert.equal(TOOL_ANNOTATIONS[name].readOnlyHint, name !== "stop_work_item");
   }
   assert.equal(TOOL_ANNOTATIONS.report_job.readOnlyHint, false);
   const { createActions, createSaltClient, createIdentityStore } = pkg;
@@ -64,4 +72,17 @@ test("salt_me_list_work reads as the owner, labels titles as data, and says plai
   assert.equal(page.items[1].title, null);
   reply = answer(403, { code: "linked_device_restricted", error: "Not allowed." });
   await assert.rejects(me.callTool("salt_me_get_work_item", { kind: "job", ref: "j1" }), /phone-linked computer/);
+});
+
+test("salt_me_stop_work_item posts as the owner, is off in read-only, and passes on the next step", async () => {
+  const seen = [];
+  let reply = { ok: true, status: 202, json: async () => ({ item: { kind: "job", ref: "j1", title: null }, stop: "requested" }) };
+  const session = { request: async (method, path) => (seen.push([method, path]), reply) };
+  const me = createMeHandlers({ session, host: "https://example.invalid" });
+  assert.equal((await me.callTool("salt_me_stop_work_item", { ref: "j1", agent_id: "a-1" })).stop, "requested");
+  assert.deepEqual(seen, [["POST", "/api/v1/work/job/j1/stop?agent_id=a-1"]]);
+  reply = { ok: false, status: 409, json: async () => ({ code: "not_stoppable", error: "A paid call cannot be called back.", next_step: "Answer the card." }) };
+  await assert.rejects(me.callTool("salt_me_stop_work_item", { ref: "paid-1" }), /cannot be called back.*Answer the card/);
+  const ro = createMeHandlers({ session, readOnly: true, host: "https://example.invalid" });
+  await assert.rejects(ro.callTool("salt_me_stop_work_item", { ref: "j1" }), /read-only|Unknown tool/);
 });

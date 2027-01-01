@@ -338,6 +338,18 @@ const QUEUE_TOOLS = [
     },
     annotations: { title: "Stop an agent's turn in a Salt chat", ...WRITE_ANNOTATIONS },
   },
+  {
+    name: "salt_me_stop_work_item",
+    title: "Stop one job for the owner",
+    description: "Asks an agent to stop one job from salt_me_list_work, as the owner. Answers stop: requested (the job changes when the agent reports stopped) or already_over. An unfinished paid- call cannot be stopped. Only when the owner asked.",
+    inputSchema: {
+      type: "object",
+      properties: { ref: { type: "string", description: "The job's ref." }, agent_id: { type: "string", description: "Whose ref this is (the item's agent.id), when two agents use the same one." } },
+      required: ["ref"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Stop one job for the owner", ...WRITE_ANNOTATIONS },
+  },
 ];
 
 export const ME_TAP_TOOL_NAME = TAP_TOOL.name;
@@ -959,6 +971,17 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     return { item: labelItem(page.item), children: (page.children || []).map(labelItem), parent: labelItem(page.parent) ?? null };
   }
 
+  async function workStopTool({ ref, agent_id } = {}) {
+    if (readOnly) throw new Error("Stopping is off (salt-mcp was started with --read-only).");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/.test(String(ref ?? ""))) throw new Error("ref is the job's ref from salt_me_list_work.");
+    if (agent_id && !/^[A-Za-z0-9-]{1,64}$/.test(String(agent_id))) throw new Error("agent_id must be a plain Salt id.");
+    const res = await session.request("POST", `/api/v1/work/job/${encodeURIComponent(ref)}/stop${agent_id ? `?agent_id=${agent_id}` : ""}`);
+    const body = await res.json().catch(() => null);
+    if (res.ok) return { stop: body?.stop ?? null, item: labelItem(body?.item) ?? null };
+    const why = typeof body?.error === "string" ? `: ${body.error}` : "";
+    throw new Error(`Salt answered the stop with ${res.status}${why}${typeof body?.next_step === "string" ? ` ${body.next_step}` : ""}`);
+  }
+
   // ---------- background work (me-work.mjs) ----------
 
   const shapeWork = (r, now) => {
@@ -1171,6 +1194,8 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
         return workListTool(args);
       case "salt_me_get_work_item":
         return workItemTool(args);
+      case "salt_me_stop_work_item":
+        return workStopTool(args);
       case "salt_me_live_status":
         return live.status();
       case "salt_me_queue":

@@ -276,6 +276,13 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true,
     openWorldHint: true,
   },
+  stop_work_item: {
+    title: "Stop One Job",
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
   get_work_item: {
     title: "One Piece of Work",
     readOnlyHint: true,

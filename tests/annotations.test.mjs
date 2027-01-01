@@ -61,7 +61,7 @@ test("no stale annotation entries for tools the SDK no longer defines", () => {
   // ahead of that publish. Delete this allowance once package.json requires 0.48.
   // list_work / get_work_item / report_job (the Work list) too.
   // chat_queue_get / queued_message_* / turn_stop (Queue and Stop) are in that same unpublished release.
-  const ahead = new Set(["posts_article", "posts_publish", "posts_list_drafts", "chat_queue_get", "queued_message_remove", "queued_message_send_now", "turn_stop", "list_work", "get_work_item", "report_job"]);
+  const ahead = new Set(["posts_article", "posts_publish", "posts_list_drafts", "chat_queue_get", "queued_message_remove", "queued_message_send_now", "turn_stop", "list_work", "get_work_item", "report_job", "stop_work_item"]);
   const stale = Object.keys(TOOL_ANNOTATIONS).filter((name) => !liveNames.has(name) && !ahead.has(name));
   assert.deepEqual(stale, [], `Annotated tool(s) no longer in the SDK's action catalog: ${stale.join(", ")}`);
 });

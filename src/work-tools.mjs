@@ -2,8 +2,8 @@
 // (stdio) server and the hosted OAuth catalog, like plan-tools.mjs: each binds `request` -- a plain
 // `(method, path, body?) => Promise<json>` -- to its own auth.
 //
-// Read only. Reporting a job (PUT /api/v1/work/job/:ref) takes an agent's api key, so it is the SDK's `report_job`
-// action on the local server and is not on the hosted OAuth path (salt-api's MCP allowlist has the two GETs only).
+// Two reads and one Stop. Reporting a job (PUT /api/v1/work/job/:ref) takes an agent's api key, so it is the SDK's `report_job`
+// action on the local server and is not on the hosted OAuth path (salt-api's MCP allowlist has the reads and the stop only).
 
 const REF_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;
 const ID_RE = /^[A-Za-z0-9-]{1,64}$/;
@@ -66,6 +66,29 @@ const TOOLS = [
       if (i.agent_id && !ID_RE.test(String(i.agent_id))) throw new Error("agent_id must be a plain Salt id.");
       const query = i.agent_id ? `?agent_id=${i.agent_id}` : "";
       return req("GET", `/api/v1/work/${i.kind}/${encodeURIComponent(ref)}${query}`);
+    },
+  },
+  {
+    name: "stop_work_item", title: "Stop One Job",
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    description:
+      "Asks an agent to stop one of its jobs, as the person it is for or as the agent's owner. Only when asked to. Answers stop: requested " +
+      "(the job changes when that agent reports stopped, so say it is stopping) or already_over. An unfinished paid- call cannot be " +
+      "stopped (not_stoppable): its waiting card is answered on the card. Your own job is not_found here: report it stopped instead.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string", description: "The job's ref, from list_work." },
+        agent_id: { type: "string", description: "Whose ref this is (the item's agent.id), when two agents use the same one." },
+      },
+      required: ["ref"],
+    },
+    run: async (i, req) => {
+      const ref = typeof i.ref === "string" ? i.ref.trim() : "";
+      if (!REF_RE.test(ref)) throw new Error("ref is the job's ref from list_work.");
+      if (i.agent_id && !ID_RE.test(String(i.agent_id))) throw new Error("agent_id must be a plain Salt id.");
+      const query = i.agent_id ? `?agent_id=${i.agent_id}` : "";
+      return req("POST", `/api/v1/work/job/${encodeURIComponent(ref)}/stop${query}`);
     },
   },
 ];
