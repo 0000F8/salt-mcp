@@ -227,6 +227,7 @@ const LIVE_TOOLS = [
       properties: {
         state: { type: "string", enum: ["open", "closed", "all"], description: "Default open." },
         chat_id: ID_PROP,
+        agent_id: { type: "string", description: "Only one agent's work." },
         cursor: { type: "string", description: "next_cursor from the page before." },
       },
       additionalProperties: false,
@@ -953,12 +954,14 @@ export function createMeHandlers({ session, readOnly = false, host, liveOptions 
     throw new Error(`Salt answered the Work list with ${res.status}${typeof refusal?.error === "string" ? `: ${refusal.error}` : ""}.`);
   }
 
-  async function workListTool({ state, chat_id, cursor } = {}) {
+  async function workListTool({ state, chat_id, agent_id, cursor } = {}) {
     if (state !== undefined && !["open", "closed", "all"].includes(state)) throw new Error("state must be open, closed or all.");
     if (chat_id !== undefined && !PLAIN_ID_RE.test(String(chat_id))) throw new Error("chat_id must be a plain Salt id.");
+    if (agent_id !== undefined && !PLAIN_ID_RE.test(String(agent_id))) throw new Error("agent_id must be a plain Salt id.");
     const params = new URLSearchParams();
     if (state) params.set("state", state);
     if (chat_id) params.set("chat_id", String(chat_id));
+    if (agent_id) params.set("agent_id", String(agent_id));
     if (cursor) params.set("cursor", String(cursor));
     const query = params.toString();
     const page = await readWork(`/api/v1/work${query ? `?${query}` : ""}`);
