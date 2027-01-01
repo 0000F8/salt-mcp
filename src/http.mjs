@@ -10,7 +10,7 @@
 //    HOSTED_TOOLS -- a small, api-key-only, chat-free slice of
 //    salt-agent-sdk's action layer (list_salt_agents, list_products,
 //    create_product), plus report_job, withdraw_mandate,
-//    withdraw_access_request and cancel_transfer_request (ids only, no key
+//    withdraw_tune_request, withdraw_access_request and cancel_transfer_request (ids only, no key
 //    material). See callerFromHeaders/buildLegacyServer.
 //
 // 2. OAuth bearer auth (new, K5 contract -- see

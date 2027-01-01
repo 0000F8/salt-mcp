@@ -304,6 +304,13 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // withdrawing again answers the withdrawn record
     openWorldHint: true,
   },
+  withdraw_tune_request: {
+    title: "Withdraw a Plan Change Request",
+    readOnlyHint: false,
+    destructiveHint: true, // closes the caller's own waiting request; the plan itself does not change
+    idempotentHint: true, // a second call is refused and changes nothing
+    openWorldHint: true,
+  },
   withdraw_access_request: {
     title: "Withdraw an Access Request",
     readOnlyHint: false,

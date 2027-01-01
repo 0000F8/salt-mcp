@@ -1,3 +1,4 @@
+import { createApiKeyRequest } from "../src/room-tools.mjs";
 // Unit tests for src/plan-tools.mjs -- the goal-plan tools shared by the local and hosted servers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -97,4 +98,15 @@ test("propose sends ask_first only when it is set, and hands back the proposed p
   assert.ok(!("ask_first" in calls[2].body));
   const schema = toPlanMcpTools().find((t) => t.name === "salt_plan_propose").inputSchema;
   assert.equal(schema.properties.ask_first.type, "boolean");
+});
+
+test("the two 409s of a waiting change request carry what to do next", async () => {
+  let body = {
+    error: "Dana has not answered your request to change this yet. Nothing was changed.",
+    code: "tune_request_pending", fields: ["pace"], request_id: "r1", next_step: "Wait for the answer.",
+  };
+  const request = createApiKeyRequest({ host: "https://example.invalid", apiKey: "k", fetchImpl: async () => new Response(JSON.stringify(body), { status: 409, headers: { "Content-Type": "application/json" } }) });
+  await assert.rejects(runPlanTool("salt_plan_change", { plan_id: P1, version: 1, changes: { pace: "careful" } }, { request }), /Nothing was changed\. .*withdraw_tune_request \(request_id r1\)/);
+  body = { error: "This plan changed while you were asking. Read it again and ask again.", code: "plan_changed" };
+  await assert.rejects(runPlanTool("salt_plan_request_change", { plan_id: P1, changes: { pace: "careful" }, reason: "r" }, { request }), /salt_plan_get/);
 });

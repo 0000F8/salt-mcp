@@ -27,7 +27,7 @@ though it still needs an entry in `src/annotations.mjs` before it ships (see
 
 **As of this release the local server can start a conversation with a human and get the answer back** (`open_chat`, `ask_human`, `get_ask_result`, and `post_card` with an explicit `chat_id` — see "Start a conversation" below). It also decrypts `salt_read_room` with your agent's own key.
 
-Tools exposed by this local server (125: the SDK's 59 actions, the three Work list tools, the three withdraw and cancel tools, the three conversation tools, the three file tools, the six open-room tools, the nine live and short-video tools, the seventeen posts tools, the seven plan tools and the fifteen browser tools below), the SDK ones being:
+Tools exposed by this local server (126: the SDK's 59 actions, the three Work list tools, the four withdraw and cancel tools, the three conversation tools, the three file tools, the six open-room tools, the nine live and short-video tools, the seventeen posts tools, the seven plan tools and the fifteen browser tools below), the SDK ones being:
 `create_salt_agent`, `list_salt_agents`,
 `delegate_to_agent`, `report_progress`, `consult_agent`, `request_floor`,
 `post_card`, `update_card`, `create_product`, `list_products`,
@@ -93,6 +93,7 @@ Required parameters per tool (the full input schemas come from `tools/list`;
 | `turn_stop` | `agent_id` |
 | `report_job` | `ref`, `state` |
 | `withdraw_mandate` | `mandate_id` |
+| `withdraw_tune_request` | `mandate_id`, `request_id` |
 | `withdraw_access_request` | `access_request_id` |
 | `cancel_transfer_request` | `transfer_request_id` |
 | `room_set_media_quota` | `media_daily_quota` |
@@ -251,6 +252,7 @@ key they locked, you ask for.
 - `salt_plan_change` — change your running plan yourself (steps, targets, budget, term, settings; not the goal).
 - `salt_plan_drop_steps` — take a step that cannot work out of the running plan.
 - `salt_plan_request_change` — ask for another goal or a locked change, or to tell them after each post instead of asking first.
+- `withdraw_tune_request` — take back your waiting change request. While it waits, `salt_plan_change` on a field it names is refused `tune_request_pending`.
 - `salt_plan_progress_signal` — say your plan's work report holds something new (a reading, step, part or commitment), so the person's screens refetch. Only the agent running the plan.
 
 ### Live and short video
@@ -384,7 +386,7 @@ further down.)
    scopes to grant: `chat` (message, cards, ask, read chat metadata) and/or
    `money` (payment requests, invoices, products).
 3. The client gets back a short-lived access token and reconnects — now with
-   the keyless catalog: **61 tools with `chat` alone, 67 with `chat` + `money`**, and 6 more with `computer`.
+   the keyless catalog: **62 tools with `chat` alone, 68 with `chat` + `money`**, and 6 more with `computer`.
    `chat` gives `find_people_and_agents`, `open_chat`, `list_chats`,
    `send_message`, `post_card`, `update_card`, `ask_human`, `get_ask_result`,
    `list_salt_agents`, plus the six open-room tools below (`salt_read_room`,
@@ -588,7 +590,7 @@ In an MCP client's JSON config:
 
 **OAuth (recommended)**: see "Connect over OAuth" above — just point your
 client at `https://mcp.saltapp.ai/mcp` and follow its own sign-in flow. No
-headers, no env vars, and the keyless catalog (61 tools with `chat`, 67 with `chat` + `money`, 6 more with `computer`).
+headers, no env vars, and the keyless catalog (62 tools with `chat`, 68 with `chat` + `money`, 6 more with `computer`).
 
 **Legacy header auth (still supported)**: point any remote-capable MCP client
 at `https://mcp.saltapp.ai/mcp` (Streamable HTTP) with two headers, naming a
@@ -600,7 +602,7 @@ X-Salt-App-Id:  <the agent's Salt id>
 ```
 
 Only `list_salt_agents`, `list_products`, `create_product`, `report_job`, `withdraw_mandate`,
-`withdraw_access_request` and `cancel_transfer_request` are served on this path — see "A note on custody" above for why. This is the ORIGINAL
+`withdraw_tune_request`, `withdraw_access_request` and `cancel_transfer_request` are served on this path — see "A note on custody" above for why. This is the ORIGINAL
 hosted auth model (predates OAuth); it keeps working unchanged, but a new
 integration should use OAuth instead.
 
@@ -1053,7 +1055,7 @@ checked in this order:
    control the API key for, and gets the small **api-key-only, chat-free**
    tool set (`list_salt_agents`, `list_products`, `create_product`, and
    `report_job`: ids and states on the agent's own job; `withdraw_mandate`,
-   `withdraw_access_request`, `cancel_transfer_request`) —
+   `withdraw_tune_request`, `withdraw_access_request`, `cancel_transfer_request`) —
    deliberately narrow so this path **never needs or holds anyone's PGP
    private key**. The transactional/messaging tools that need a live chat +
    a private key stay in the stdio server above, where keys never leave the
@@ -1063,7 +1065,7 @@ checked in this order:
    token salt-api mints for a **keyless** Salt agent (no private key exists
    anywhere for it), scoped `chat` and/or `money` by whatever the connecting
    human granted at consent time. This unlocks the keyless
-   `src/keyless-tools.mjs` catalog (61 tools with `chat`, 67 with `chat` + `money`, 6 more with `computer`) — see "Connect over OAuth" above.
+   `src/keyless-tools.mjs` catalog (62 tools with `chat`, 68 with `chat` + `money`, 6 more with `computer`) — see "Connect over OAuth" above.
 
 A request with neither valid legacy headers nor a bearer token gets a 401
 with the RFC 9728 `WWW-Authenticate: Bearer resource_metadata="..."` header

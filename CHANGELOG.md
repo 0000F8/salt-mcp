@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`withdraw_tune_request`** (local, hosted, api-key headers): take back a waiting plan change request (Salt 0.300.x). `salt_plan_change`, `salt_plan_drop_steps` and `salt_plan_request_change` now end a `tune_request_pending` or `plan_changed` refusal with what to do next. Local tool count 125 -> 126; hosted 62 with `chat`, 68 with `chat` + `money`. `sdk.ref` moves to the SDK commit with the same change.
 - `salt_plan_propose` (local and hosted) takes `ask_first`: the person gets an approval card before anything starts, even when the plan answers their goal. A Salt without the field ignores it, so check `started`.
 - **`report_job` on the hosted server**, with the api-key headers or an OAuth connection (Salt 0.300.3; `chat_id` required). A job carries `stop_requested_at`: the report's answer then says to stop and report `stopped`.
 - **`withdraw_mandate`, `withdraw_access_request`, `cancel_transfer_request`** (local, hosted, api-key headers), with the next step on 403, 404 and 409. salt-api refuses a connected app for these three (`docs/salt-api-connected-apps.md`). Hosted: 61 tools with `chat`, 67 with `chat` + `money`.

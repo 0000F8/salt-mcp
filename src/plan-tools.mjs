@@ -162,7 +162,8 @@ const TOOLS = [
       "their yes applies that one change and the lock stays), or fewer approvals (capability: you then tell them after each post, room or first message " +
       "instead of asking first, once they have approved 3 of that kind). Everything else about your plan you change yourself with salt_plan_change. " +
       "Nothing moves until they accept, so say you asked and keep the old setting. Pass either capability, or changes and/or days/expires_at. " +
-      "A newer request replaces the one waiting.",
+      "A newer request replaces the one waiting; withdraw_tune_request takes it back. It survives your other changes, and salt_plan_change is " +
+      "refused (tune_request_pending) on a field it names. If Salt clears it unanswered, tune_request is null on the plan and nothing was applied.",
     inputSchema: {
       type: "object",
       properties: {
@@ -209,6 +210,16 @@ const TOOLS = [
   },
 ];
 
+// The two 409s of a plan with a waiting change request: say what to do now, in this server's tool names.
+function planNextStep(err) {
+  const body = err?.body || {};
+  if (body.code === "tune_request_pending") {
+    return `Wait for the answer, or take the request back with withdraw_tune_request (request_id ${body.request_id}) and send this again.`;
+  }
+  if (body.code === "plan_changed") return body.next_step || "Read the plan again with salt_plan_get, then ask again if the change still applies.";
+  return null;
+}
+
 export const PLAN_TOOL_METADATA = TOOLS.map(({ run: _run, ...meta }) => meta);
 export const PLAN_TOOL_NAMES = new Set(PLAN_TOOL_METADATA.map((m) => m.name));
 const RUNNERS = Object.fromEntries(TOOLS.map((t) => [t.name, t.run]));
@@ -217,7 +228,13 @@ const RUNNERS = Object.fromEntries(TOOLS.map((t) => [t.name, t.run]));
 export async function runPlanTool(name, args, { request }) {
   const run = RUNNERS[name];
   if (!run) throw new Error(`Tool "${name}" is not a plan tool.`);
-  return run(args ?? {}, request);
+  try {
+    return await run(args ?? {}, request);
+  } catch (err) {
+    const next = planNextStep(err);
+    if (!next) throw err;
+    throw new Error(`${err.message} ${next}`);
+  }
 }
 
 /** Plain MCP Tool objects. */

@@ -1,4 +1,4 @@
-// withdraw_mandate, withdraw_access_request, cancel_transfer_request (src/takeback-tools.mjs).
+// withdraw_mandate, withdraw_tune_request, withdraw_access_request, cancel_transfer_request (src/takeback-tools.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TAKEBACK_TOOL_NAMES, OWN_KEY_NEXT, runTakebackTool } from "../src/takeback-tools.mjs";
@@ -34,7 +34,20 @@ test("404 and 409 say what to do next; a connected app is told to use the accoun
   await assert.rejects(run(), (err) => err.message.includes(OWN_KEY_NEXT) && !/permission/.test(err.message));
 });
 
-test("all three are writes, annotated alike on both catalogs", () => {
+test("withdraw_tune_request posts both ids, is allowed a connected app's words on 404", async () => {
+  const seen = [];
+  let answer = reply(200, { id: "m1", tune_request: null });
+  const fetchImpl = async (url, init) => (seen.push([init.method, new URL(url).pathname]), answer);
+  const request = createApiKeyRequest({ host: "https://example.invalid", apiKey: "k", fetchImpl });
+  await runTakebackTool("withdraw_tune_request", { mandate_id: "m1", request_id: "r1" }, { request });
+  assert.deepEqual(seen, [["POST", "/api/v1/mandates/m1/tune_requests/r1/withdraw"]]);
+  await assert.rejects(runTakebackTool("withdraw_tune_request", { mandate_id: "m1", request_id: "../x" }, { request }), /request_id must be/);
+  await assert.rejects(runTakebackTool("withdraw_tune_request", { mandate_id: "m1" }, { request }), /request_id must be/);
+  answer = reply(404, { error: "That request is no longer waiting.", code: "request_not_open" });
+  await assert.rejects(runTakebackTool("withdraw_tune_request", { mandate_id: "m1", request_id: "r1" }, { request }), /no longer waiting\. .*tune_request\./);
+});
+
+test("all four are writes, annotated alike on both catalogs", () => {
   for (const name of TAKEBACK_TOOL_NAMES) {
     const tool = KEYLESS_TOOLS.find((t) => t.name === name);
     assert.equal(tool.scope, name === "cancel_transfer_request" ? "money" : "chat");

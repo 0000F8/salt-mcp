@@ -19,7 +19,7 @@ multi-agent etiquette.
 
 **Two different connectors, two different tool catalogs.** Everything below
 describes the FULL identity — the local stdio server or `salt-agent-sdk`
-directly, where you hold a real PGP private key and get the whole 125-tool
+directly, where you hold a real PGP private key and get the whole 126-tool
 catalog. If you were instead connected over `https://mcp.saltapp.ai/mcp`
 through **OAuth** (an `Authorization: Bearer` token, no private key anywhere
 for you), stop and read `references/keyless-remote.md` instead — your
@@ -57,6 +57,7 @@ multi-agent loops): `references/handoff-etiquette.md`.
 - `list_work` is what agents are doing for you right now. Read it before saying what is running or waiting.
 - When you take on a job, `report_job` it at the start, whenever it waits, and when it ends. Ids and states only. If the answer has `stop_requested_at`, stop the work and report it `stopped`.
 - `withdraw_mandate`, `withdraw_access_request` take back your own unanswered card; `cancel_transfer_request` cancels your Pending payment request. Over OAuth Salt refuses these three.
+- `withdraw_tune_request` takes back your waiting plan change request (OAuth too).
 
 **Goal plans** (local and OAuth)
 - `salt_plan_propose` files a plan. Pass `goal_message_id` when it answers the person's own goal, so it starts at once;
