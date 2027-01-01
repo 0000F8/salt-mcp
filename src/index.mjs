@@ -29,6 +29,7 @@ import { MEDIA_TOOL_NAMES, toMediaMcpTools, runMediaTool } from "./media-tools.m
 import { POSTS_TOOL_NAMES, toPostsMcpTools, runPostsTool } from "./posts-tools.mjs";
 import { PLAN_TOOL_NAMES, toPlanMcpTools, runPlanTool } from "./plan-tools.mjs";
 import { WORK_TOOL_NAMES, toWorkMcpTools, runWorkTool } from "./work-tools.mjs";
+import { TAKEBACK_TOOL_NAMES, TAKEBACK_TOOL_METADATA, runTakebackTool } from "./takeback-tools.mjs";
 import { LOCAL_TOOL_NAMES, toLocalMcpTools, createLocalRest, runLocalTool } from "./local-tools.mjs";
 import { BROWSER_TOOL_NAMES, toBrowserMcpTools, runBrowserTool } from "./browser-tools.mjs";
 import { createDecryptor } from "./local-decrypt.mjs";
@@ -122,7 +123,7 @@ const SDK_POSTS_ACTIONS = new Set([
   "posts_article", "posts_publish", "posts_list_drafts",
 ]);
 // And the SDK's two Work reads: listed once, from src/work-tools.mjs. `report_job` (the write) stays the SDK action.
-const SDK_HIDDEN_ACTIONS = new Set([...SDK_BROWSER_ACTIONS, ...SDK_POSTS_ACTIONS, ...WORK_TOOL_NAMES]);
+const SDK_HIDDEN_ACTIONS = new Set([...SDK_BROWSER_ACTIONS, ...SDK_POSTS_ACTIONS, ...WORK_TOOL_NAMES, ...TAKEBACK_TOOL_NAMES]);
 
 /**
  * The local server's whole tool surface as two functions, so tests can drive
@@ -135,10 +136,10 @@ export function createLocalHandlers({ actions, caller, host, decrypt, fetchImpl,
   const rest = createLocalRest({ host, fetchImpl });
   const files = { client: createSaltClient({ host, fetchImpl }), apiKey: caller.apiKey, privateKey: caller.privateKey, passphrase: pgpPassphrase, request: roomRequest };
   return {
-    toolCount: actions.definitions.filter((d) => !SDK_HIDDEN_ACTIONS.has(d.name)).length + BROWSER_TOOL_NAMES.size + LOCAL_TOOL_NAMES.size + ROOM_TOOL_NAMES.size + MEDIA_TOOL_NAMES.size + POSTS_TOOL_NAMES.size + PLAN_TOOL_NAMES.size + WORK_TOOL_NAMES.size + FILE_TOOL_NAMES.size + (channel ? channel.tools.length : 0),
+    toolCount: actions.definitions.filter((d) => !SDK_HIDDEN_ACTIONS.has(d.name)).length + BROWSER_TOOL_NAMES.size + LOCAL_TOOL_NAMES.size + ROOM_TOOL_NAMES.size + MEDIA_TOOL_NAMES.size + POSTS_TOOL_NAMES.size + PLAN_TOOL_NAMES.size + WORK_TOOL_NAMES.size + TAKEBACK_TOOL_NAMES.size + FILE_TOOL_NAMES.size + (channel ? channel.tools.length : 0),
     listTools() {
       const sdkTools = toMcpTools(actions.definitions.filter((d) => !SDK_HIDDEN_ACTIONS.has(d.name))).map((t) => (t.name === "post_card" ? withChatIdForPostCard(t) : t));
-      return [...sdkTools, ...toLocalMcpTools(), ...toRoomMcpTools({ decrypts: Boolean(decrypt) }), ...toMediaMcpTools({ local: true }), ...toPostsMcpTools(), ...toPlanMcpTools(), ...toWorkMcpTools(), ...toFileMcpTools(), ...toBrowserMcpTools(), ...(channel ? channel.tools : [])];
+      return [...sdkTools, ...toLocalMcpTools(), ...toRoomMcpTools({ decrypts: Boolean(decrypt) }), ...toMediaMcpTools({ local: true }), ...toPostsMcpTools(), ...toPlanMcpTools(), ...toWorkMcpTools(), ...TAKEBACK_TOOL_METADATA, ...toFileMcpTools(), ...toBrowserMcpTools(), ...(channel ? channel.tools : [])];
     },
     async callTool(name, args = {}, extra = {}) {
       if (channel && REPLY_TOOL_NAMES.has(name)) return channel.reply(args);
@@ -147,6 +148,7 @@ export function createLocalHandlers({ actions, caller, host, decrypt, fetchImpl,
       if (POSTS_TOOL_NAMES.has(name)) return runPostsTool(name, args, { request: roomRequest });
       if (PLAN_TOOL_NAMES.has(name)) return runPlanTool(name, args, { request: roomRequest });
       if (WORK_TOOL_NAMES.has(name)) return runWorkTool(name, args, { request: roomRequest });
+      if (TAKEBACK_TOOL_NAMES.has(name)) return runTakebackTool(name, args, { request: roomRequest });
       if (BROWSER_TOOL_NAMES.has(name)) return runBrowserTool(name, args, { host, apiKey: caller.apiKey, decrypt, fetchImpl });
       if (FILE_TOOL_NAMES.has(name)) return runFileTool(name, args, files);
       if (LOCAL_TOOL_NAMES.has(name)) return runLocalTool(name, args, { rest, apiKey: caller.apiKey, ...extra });

@@ -297,6 +297,27 @@ export const TOOL_ANNOTATIONS = {
     idempotentHint: true, // the same report again changes nothing
     openWorldHint: true,
   },
+  withdraw_mandate: {
+    title: "Withdraw a Proposal",
+    readOnlyHint: false,
+    destructiveHint: true, // closes the caller's own unanswered card for good
+    idempotentHint: true, // withdrawing again answers the withdrawn record
+    openWorldHint: true,
+  },
+  withdraw_access_request: {
+    title: "Withdraw an Access Request",
+    readOnlyHint: false,
+    destructiveHint: true, // closes the caller's own unanswered ask and the grant it proposed
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  cancel_transfer_request: {
+    title: "Cancel a Payment Request",
+    readOnlyHint: false,
+    destructiveHint: true, // the request cannot be paid afterwards; a recurring schedule ends with its first request
+    idempotentHint: true, // a second call is refused and changes nothing
+    openWorldHint: true,
+  },
   posts_list_drafts: {
     title: "My Drafts",
     readOnlyHint: true,

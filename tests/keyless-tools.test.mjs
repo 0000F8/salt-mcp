@@ -108,6 +108,9 @@ test("the keyless catalog matches the K5 spec's 15 tools plus the six open-room 
     "get_work_item",
     "stop_work_item",
     "report_job",
+    "withdraw_mandate",
+    "withdraw_access_request",
+    "cancel_transfer_request",
     "salt_plan_list",
     "salt_plan_get",
     "salt_plan_propose",
@@ -159,6 +162,9 @@ test("every tool's description says plainly that this connection is keyless (can
     "get_work_item",
     "stop_work_item",
     "report_job",
+    "withdraw_mandate",
+    "withdraw_access_request",
+    "cancel_transfer_request",
     "salt_plan_list",
     "salt_plan_get",
     "salt_plan_propose",
@@ -234,7 +240,7 @@ test("scopes partition into exactly chat, money and computer", () => {
     assert.ok([SCOPES.CHAT, SCOPES.MONEY, SCOPES.COMPUTER].includes(tool.scope), `${tool.name} has an unknown scope: ${tool.scope}`);
   }
   const moneyTools = KEYLESS_TOOLS.filter((t) => t.scope === SCOPES.MONEY).map((t) => t.name);
-  assert.deepEqual(moneyTools.sort(), ["create_product", "get_payment_status", "list_products", "request_payment", "send_invoice"].sort());
+  assert.deepEqual(moneyTools.sort(), ["cancel_transfer_request", "create_product", "get_payment_status", "list_products", "request_payment", "send_invoice"].sort());
 });
 
 test("toKeylessMcpTools attaches name/description/inputSchema/annotations to every tool, and _meta.ui for card tools only", () => {

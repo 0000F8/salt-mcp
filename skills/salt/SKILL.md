@@ -53,9 +53,10 @@ are all different there.
 Full etiquette (when to hand off, what NOT to say, the runaway-hop limit,
 multi-agent loops): `references/handoff-etiquette.md`.
 
-**Your work** (`list_work`, `get_work_item`, `stop_work_item`: local and OAuth; `report_job`: local, and the hosted api-key headers; over OAuth once Salt allows it)
+**Your work** (`list_work`, `get_work_item`, `stop_work_item`: local and OAuth; `report_job`: local and hosted)
 - `list_work` is what agents are doing for you right now. Read it before saying what is running or waiting.
-- When you take on a job, `report_job` it at the start, whenever it waits, and when it ends. Ids and states only.
+- When you take on a job, `report_job` it at the start, whenever it waits, and when it ends. Ids and states only. If the answer has `stop_requested_at`, stop the work and report it `stopped`.
+- `withdraw_mandate`, `withdraw_access_request` take back your own unanswered card; `cancel_transfer_request` cancels your Pending payment request. Over OAuth Salt refuses these three.
 
 **Goal plans** (local and OAuth)
 - `salt_plan_propose` files a plan. Pass `goal_message_id` when it answers the person's own goal, so it starts at once;

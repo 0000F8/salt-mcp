@@ -162,7 +162,7 @@ test("the legacy X-Salt-Api-Key / X-Salt-App-Id header path keeps working unchan
     const { tools } = await client.listTools();
     assert.deepEqual(
       tools.map((t) => t.name).sort(),
-      ["create_product", "list_products", "list_salt_agents", "report_job"]
+      ["cancel_transfer_request", "create_product", "list_products", "list_salt_agents", "report_job", "withdraw_access_request", "withdraw_mandate"]
     );
     const result = await client.callTool({ name: "list_salt_agents", arguments: {} });
     assert.equal(result.isError, undefined);
@@ -279,7 +279,7 @@ test("POST /mcp with a valid bearer token lists the keyless toolset and forwards
     await client.connect(transport);
 
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 64, "the full keyless catalog (15 K5 tools + 4 unread tools + 2 notification-settings tools + 6 open-room tools + 9 media tools + 17 posts tools + 7 plan tools + 4 work tools)");
+    assert.equal(tools.length, 67, "the full keyless catalog (15 K5 tools + 4 unread tools + 2 notification-settings tools + 6 open-room tools + 9 media tools + 17 posts tools + 7 plan tools + 4 work tools + 3 take-back tools)");
     const postCardTool = tools.find((t) => t.name === "post_card");
     assert.equal(postCardTool._meta.ui.resourceUri, "ui://salt/card");
 
@@ -308,7 +308,7 @@ test("tools/list for a chat-only bearer hides the money tools, and calling one a
     }));
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
-    assert.equal(names.length, 59, "chat alone lists 58 tools (16 keyless + 6 open-room + 9 media + 17 posts + 7 plan + 4 work); the README states this count");
+    assert.equal(names.length, 61, "chat alone lists 58 tools (16 keyless + 6 open-room + 9 media + 17 posts + 7 plan + 4 work + 2 withdraw); the README states this count");
     for (const hidden of ["request_payment", "send_invoice", "get_payment_status", "list_products", "create_product"]) {
       assert.ok(!names.includes(hidden), `${hidden} must not be listed without the money scope`);
     }

@@ -6,7 +6,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createApp } from "../src/http.mjs";
 import { createSaltBearerClient } from "../src/salt-bearer-client.mjs";
-import { WORK_TOOL_NAMES, NOT_YET_FOR_CONNECTED_APPS, runWorkTool } from "../src/work-tools.mjs";
+import { WORK_TOOL_NAMES, runWorkTool } from "../src/work-tools.mjs";
 import { TOOL_ANNOTATIONS } from "../src/annotations.mjs";
 import { KEYLESS_TOOLS, runKeylessTool } from "../src/keyless-tools.mjs";
 import { createLocalHandlers } from "../src/index.mjs";
@@ -109,16 +109,18 @@ test("report_job (hosted) puts ids and states only, on the reporter's own ref", 
   assert.deepEqual(calls, [{ method: "PUT", path: "/api/v1/work/job/job%3A1", body: { chat_id: "c-1", state: "running", progress: { step: 2, of: 5 } } }]);
 });
 
-test("report_job over OAuth: Salt's refusal says what to do, not that a permission is missing; it works once Salt allows it", async () => {
+test("report_job over OAuth: Salt's refusal is passed on with its next step, and a stop request says to stop", async () => {
   const answer = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-  let reply = () => answer(403, { error: "Connected apps can't do that." });
+  let reply = () => answer(422, { error: "chat_id is a chat you are a member of.", code: "chat_not_found", next_step: "GET /api/v1/chats lists your chats." });
   const rest = createSaltBearerClient({ host: "https://example.invalid", fetchImpl: async () => reply() });
   const report = () => runKeylessTool("report_job", { ref: "j1", state: "running", chat_id: "c-1" }, { rest, bearerToken: "sat_x" });
-  await assert.rejects(report(), (err) => err.message.includes(NOT_YET_FOR_CONNECTED_APPS) && !/permission/.test(err.message));
-  reply = () => answer(422, { error: "chat_id is a chat you are a member of.", code: "chat_not_found", next_step: "GET /api/v1/chats lists your chats." });
   await assert.rejects(report(), /member of\. GET \/api\/v1\/chats lists your chats/);
-  reply = () => answer(201, { item: { kind: "job", ref: "j1", state: "running" } });
-  assert.equal((await report()).item.ref, "j1");
+  reply = () => answer(403, { error: "This agent is paused.", code: "agent_paused" });
+  await assert.rejects(report(), (err) => /paused/.test(err.message) && !/permission/.test(err.message));
+  reply = () => answer(200, { item: { ref: "j1", state: "running", stop_requested_at: "2027-01-01T00:00:00Z" } });
+  assert.match((await report()).next_step, /report the job as stopped/);
+  reply = () => answer(200, { item: { ref: "j1", state: "stopped", stop_requested_at: "2027-01-01T00:00:00Z" } });
+  assert.equal((await report()).next_step, undefined);
 });
 
 test("the hosted server's api-key path lists report_job and reports as that agent", async () => {

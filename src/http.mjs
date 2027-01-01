@@ -9,8 +9,9 @@
 //    long-lived Salt agent identity per request, and the tool catalog is
 //    HOSTED_TOOLS -- a small, api-key-only, chat-free slice of
 //    salt-agent-sdk's action layer (list_salt_agents, list_products,
-//    create_product), plus report_job (src/work-tools.mjs: ids and states,
-//    no key material). See callerFromHeaders/buildLegacyServer.
+//    create_product), plus report_job, withdraw_mandate,
+//    withdraw_access_request and cancel_transfer_request (ids only, no key
+//    material). See callerFromHeaders/buildLegacyServer.
 //
 // 2. OAuth bearer auth (new, K5 contract -- see
 //    design-fleet/runs/2026-09-17-distribution/LANES.md's "Remote MCP OAuth
@@ -60,6 +61,7 @@ import { createSaltBearerClient } from "./salt-bearer-client.mjs";
 import { KEYLESS_TOOLS, toKeylessMcpTools, keylessToolsForScopes, runKeylessTool } from "./keyless-tools.mjs";
 import { CARD_UI_RESOURCE_URI, CARD_UI_MIME_TYPE, renderCardAppHtml } from "./card-ui.mjs";
 import { REPORT_JOB_METADATA, runWorkTool } from "./work-tools.mjs";
+import { TAKEBACK_TOOL_METADATA, TAKEBACK_TOOL_NAMES, runTakebackTool } from "./takeback-tools.mjs";
 import { createApiKeyRequest } from "./room-tools.mjs";
 import { createTokenValidator } from "./token-validator.mjs";
 import { validateAgainstSchema } from "./validate-input.mjs";
@@ -90,6 +92,9 @@ const { version: PACKAGE_VERSION } = JSON.parse(
 // Exported (and re-checked in tests/annotations.test.mjs) so a change here
 // is what a test diffs against, not a second hand-maintained list.
 export const HOSTED_TOOLS = new Set(["list_salt_agents", "list_products", "create_product"]);
+
+// Also on the api-key path, from this server's own modules rather than the SDK: ids only, no key material.
+const API_KEY_TOOLS = [REPORT_JOB_METADATA, ...TAKEBACK_TOOL_METADATA];
 
 // A per-request caller built ONLY from that request's legacy headers. Empty
 // PGP keys: the hosted tools never touch them, and we never want them
@@ -155,17 +160,19 @@ export function createApp({ host, fetchImpl, oauthConfig, env, rateLimiter, rate
     });
     const server = new Server({ name: "salt-mcp-hosted", version: PACKAGE_VERSION }, { capabilities: { tools: {} } });
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: [...toMcpTools(hostedDefinitions), REPORT_JOB_METADATA],
+      tools: [...toMcpTools(hostedDefinitions), ...API_KEY_TOOLS],
     }));
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
-      if (name === REPORT_JOB_METADATA.name) {
-        const { valid, message } = validateAgainstSchema(REPORT_JOB_METADATA.inputSchema, args ?? {});
+      const own = API_KEY_TOOLS.find((t) => t.name === name);
+      if (own) {
+        const { valid, message } = validateAgainstSchema(own.inputSchema, args ?? {});
         if (!valid) {
           return { content: [{ type: "text", text: `Invalid arguments for "${name}": ${message}` }], isError: true };
         }
         try {
-          return toolResult(await runWorkTool(name, args, { request: createApiKeyRequest({ host: HOST, apiKey: caller.apiKey, fetchImpl: scopedFetch }) }));
+          const run = TAKEBACK_TOOL_NAMES.has(name) ? runTakebackTool : runWorkTool;
+          return toolResult(await run(name, args, { request: createApiKeyRequest({ host: HOST, apiKey: caller.apiKey, fetchImpl: scopedFetch }) }));
         } catch (err) {
           return { content: [{ type: "text", text: err?.message || String(err) }], isError: true };
         }
@@ -253,7 +260,7 @@ export function createApp({ host, fetchImpl, oauthConfig, env, rateLimiter, rate
 
   // Unauthenticated liveness probe for the ALB target group.
   app.get("/health", (_req, res) =>
-    res.status(200).json({ status: "ok", tools: hostedDefinitions.length + 1 + toKeylessMcpTools().length })
+    res.status(200).json({ status: "ok", tools: hostedDefinitions.length + API_KEY_TOOLS.length + toKeylessMcpTools().length })
   );
 
   // A person or agent opening the bare host: how to connect (JSON or a page).
